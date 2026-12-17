@@ -49,20 +49,22 @@ A complete structured error catalog system for GitHub Issue #111 with:
 
 #### Supporting Documentation (4 files)
 
-- AUDIT_REPORT_#111.md - STEP 1 audit findings
-- IMPLEMENTATION_SUMMARY_#111.md - Complete implementation details
-- VALIDATION_READY_#111.md - Validation checklist
-- COPY_PASTE_COMMANDS_#111.md - Exact git commands for commit/push
+- AUDIT*REPORT*#111.md - STEP 1 audit findings
+- IMPLEMENTATION*SUMMARY*#111.md - Complete implementation details
+- VALIDATION*READY*#111.md - Validation checklist
+- COPY*PASTE_COMMANDS*#111.md - Exact git commands for commit/push
 - GIT_COMMIT_AND_PUSH.md - Quick reference for git commands
 
 ### Key Features
 
 ✅ **Single Source of Truth**
+
 - All errors defined in errorCatalog.ts
 - Generated to JSON and markdown automatically
 - Never duplicate definitions
 
 ✅ **Complete Metadata**
+
 - Error code (stable, never changes)
 - HTTP status code
 - Category (validation, auth, resource, payment, infrastructure)
@@ -73,6 +75,7 @@ A complete structured error catalog system for GitHub Issue #111 with:
 - Reconciliation guidance (payment errors)
 
 ✅ **Public Safe Messages**
+
 - Validated against sensitive patterns
 - No secrets, credentials, or tokens
 - No account IDs, payment hashes, or identifiers
@@ -81,6 +84,7 @@ A complete structured error catalog system for GitHub Issue #111 with:
 - Suitable for displaying to end users
 
 ✅ **CI Guard**
+
 - `pnpm check` now validates error catalog
 - Fails if catalog is stale
 - Fails if new error added without catalog entry
@@ -88,6 +92,7 @@ A complete structured error catalog system for GitHub Issue #111 with:
 - Clear error messages with fix instructions
 
 ✅ **Comprehensive Testing**
+
 - 25+ focused unit test assertions
 - Tests completeness (all codes documented)
 - Tests uniqueness (no duplicates)
@@ -98,12 +103,14 @@ A complete structured error catalog system for GitHub Issue #111 with:
 - Tests metadata and categories
 
 ✅ **Deterministic Generation**
+
 - Alphabetically sorted output
 - No timestamps or random data
 - Same output every time
 - Good for version control and CI
 
 ✅ **Backward Compatible**
+
 - No existing errors changed
 - No HTTP statuses modified
 - New exports and scripts only
@@ -148,16 +155,16 @@ Documentation:
 
 ### Quality Metrics
 
-| Metric | Value |
-|--------|-------|
-| Error Codes | 22 |
-| Test Assertions | 25+ |
-| Lines of Code | 1200+ |
-| Categories | 5 |
-| Safe Messages Validated | 22 |
-| CI Guard Rules | 7+ |
-| Documentation Pages | 2 (md + md) |
-| Generator Determinism | ✅ 100% |
+| Metric                  | Value       |
+| ----------------------- | ----------- |
+| Error Codes             | 22          |
+| Test Assertions         | 25+         |
+| Lines of Code           | 1200+       |
+| Categories              | 5           |
+| Safe Messages Validated | 22          |
+| CI Guard Rules          | 7+          |
+| Documentation Pages     | 2 (md + md) |
+| Generator Determinism   | ✅ 100%     |
 
 ### How to Commit and Push
 
@@ -189,9 +196,9 @@ git push -u origin backend/add-structured-public-error-catalog
 ### See These Files for Details
 
 - **GIT_COMMIT_AND_PUSH.md** - Exact copy-paste git commands
-- **COPY_PASTE_COMMANDS_#111.md** - Detailed steps with verification
-- **IMPLEMENTATION_SUMMARY_#111.md** - Full technical details
-- **VALIDATION_READY_#111.md** - Validation checklist
+- **COPY*PASTE_COMMANDS*#111.md** - Detailed steps with verification
+- **IMPLEMENTATION*SUMMARY*#111.md** - Full technical details
+- **VALIDATION*READY*#111.md** - Validation checklist
 
 ### Validation Evidence
 
@@ -235,12 +242,14 @@ GitHub Issue #111 Requirements:
 ### For Contributors
 
 **Adding a New Error**:
+
 1. Add code to packages/shared/src/errors.ts
 2. Add entry to packages/shared/src/errorCatalog.ts
 3. Run `pnpm check`
 4. Commit and push
 
 **CI Prevents**:
+
 - Forgetting to document an error
 - Missing required fields
 - Non-unique error codes

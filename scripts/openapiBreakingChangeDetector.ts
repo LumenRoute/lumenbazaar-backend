@@ -42,19 +42,22 @@ export type CompatibilityDecision = {
   reason: string;
 };
 
-type OpenApiPath = {
-  [method: string]: {
-    operationId?: string;
-    parameters?: Array<{ name: string; in: string; required?: boolean; schema?: object }>;
-    requestBody?: { required?: boolean; content?: object };
-    responses?: {
-      [status: string]: { description?: string; content?: object };
-    };
-    security?: Array<{ [key: string]: string[] }>;
+type OpenApiOperation = {
+  operationId?: string;
+  parameters?: Array<{ name: string; in: string; required?: boolean; schema?: object }>;
+  requestBody?: { required?: boolean; content?: object };
+  responses?: {
+    [status: string]: { description?: string; content?: object };
   };
+  security?: Array<{ [key: string]: string[] }>;
 };
 
-type OpenApiSpec = {
+type OpenApiPath = {
+  parameters?: Array<{ name: string; in: string; required?: boolean; schema?: object }>;
+  [method: string]: OpenApiOperation | OpenApiPath["parameters"] | undefined;
+};
+
+export type OpenApiSpec = {
   info: { version: string };
   paths?: { [path: string]: OpenApiPath };
   components?: { securitySchemes?: object };
@@ -81,8 +84,8 @@ function deepEqual(a: unknown, b: unknown): boolean {
 
   if (aKeys.length !== bKeys.length) return false;
 
-  return aKeys.every(
-    (key) => deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])
+  return aKeys.every((key) =>
+    deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])
   );
 }
 
@@ -113,11 +116,7 @@ function classifyRemovedOperation(path: string, method: string): DetectedChange 
 /**
  * Classify the removal of a response status code as BREAKING
  */
-function classifyRemovedResponseCode(
-  path: string,
-  method: string,
-  status: string
-): DetectedChange {
+function classifyRemovedResponseCode(path: string, method: string, status: string): DetectedChange {
   return {
     path: `${path}[${method.toUpperCase()}]#${status}`,
     type: "response",
@@ -234,17 +233,21 @@ function classifyResponseChange(
 ): DetectedChange[] {
   const changes: DetectedChange[] = [];
 
-  const baselineProps = baselineContent &&
+  const baselineProps =
+    baselineContent &&
     typeof baselineContent === "object" &&
-    "schema" in baselineContent && (baselineContent as any).schema?.properties
-    ? Object.keys((baselineContent as any).schema.properties)
-    : [];
+    "schema" in baselineContent &&
+    (baselineContent as any).schema?.properties
+      ? Object.keys((baselineContent as any).schema.properties)
+      : [];
 
-  const generatedProps = generatedContent &&
+  const generatedProps =
+    generatedContent &&
     typeof generatedContent === "object" &&
-    "schema" in generatedContent && (generatedContent as any).schema?.properties
-    ? Object.keys((generatedContent as any).schema.properties)
-    : [];
+    "schema" in generatedContent &&
+    (generatedContent as any).schema?.properties
+      ? Object.keys((generatedContent as any).schema.properties)
+      : [];
 
   // Check for removed response properties (BREAKING)
   for (const prop of baselineProps) {
@@ -300,10 +303,7 @@ function classifySecurityChange(
 /**
  * Main comparison function: detect all breaking/additive changes
  */
-export function detectChanges(
-  baseline: OpenApiSpec,
-  generated: OpenApiSpec
-): DetectedChange[] {
+export function detectChanges(baseline: OpenApiSpec, generated: OpenApiSpec): DetectedChange[] {
   const changes: DetectedChange[] = [];
 
   const baselinePaths = baseline.paths ?? {};
@@ -319,17 +319,24 @@ export function detectChanges(
     const generatedPathItem = generatedPaths[path];
 
     // Check each HTTP method
-    for (const [method, baselineOp] of Object.entries(baselinePathItem)) {
+    for (const [method, baselineValue] of Object.entries(baselinePathItem)) {
       if (method.startsWith("x-") || method === "parameters" || method === "servers") {
         continue; // Skip extensions
       }
 
-      if (!(method in generatedPathItem)) {
+      const generatedValue = generatedPathItem[method];
+      if (
+        !generatedValue ||
+        !baselineValue ||
+        Array.isArray(baselineValue) ||
+        Array.isArray(generatedValue)
+      ) {
         changes.push(classifyRemovedOperation(path, method));
         continue;
       }
 
-      const generatedOp = generatedPathItem[method];
+      const baselineOp = baselineValue as OpenApiOperation;
+      const generatedOp = generatedValue as OpenApiOperation;
 
       // Check parameters
       changes.push(
@@ -351,10 +358,10 @@ export function detectChanges(
       const generatedResponses = generatedOp.responses ?? {};
 
       for (const [status, baselineResponse] of Object.entries(baselineResponses)) {
-        if (!(status in generatedResponses)) {
+        const generatedResponse = generatedResponses[status];
+        if (!generatedResponse) {
           changes.push(classifyRemovedResponseCode(path, method, status));
         } else {
-          const generatedResponse = generatedResponses[status];
           changes.push(
             ...classifyResponseChange(
               path,
@@ -387,8 +394,11 @@ export function detectChanges(
     }
 
     const baselinePathItem = baselinePaths[path];
+    if (!baselinePathItem) {
+      continue;
+    }
 
-    for (const [method, generatedOp] of Object.entries(generatedPathItem)) {
+    for (const [method] of Object.entries(generatedPathItem)) {
       if (method.startsWith("x-") || method === "parameters" || method === "servers") {
         continue;
       }
@@ -495,7 +505,9 @@ export function formatReport(report: BreakingChangeReport): string {
     lines.push("❌ UNAPPROVED BREAKING CHANGES:");
     for (const change of report.breaking) {
       lines.push(`  - ${change.description}`);
-      lines.push(`    (Record in docs/api/compat-decisions.json with changeId: ${generateChangeId(change)})`);
+      lines.push(
+        `    (Record in docs/api/compat-decisions.json with changeId: ${generateChangeId(change)})`
+      );
     }
     lines.push("");
   }

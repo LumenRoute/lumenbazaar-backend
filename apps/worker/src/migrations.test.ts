@@ -115,9 +115,7 @@ describe("inferSchemaIdFromV0Payload", () => {
       network: "stellar:testnet",
       traceparent: "00-trace"
     };
-    expect(inferSchemaIdFromV0Payload(networkHealthPayload)).toBe(
-      schemaIds.networkHealth
-    );
+    expect(inferSchemaIdFromV0Payload(networkHealthPayload)).toBe(schemaIds.networkHealth);
 
     // But search sync with network field is different
     const searchSyncPayload = {
@@ -139,9 +137,7 @@ describe("migrateV0ToV1", () => {
     expect(migrated?.schemaVersion).toBe("1.0.0");
     expect(migrated?.schemaId).toBe(schemaIds.settlementConfirmation);
     expect(migrated?.payload).toEqual(v0PayloadFixtures.settlementConfirmationV0);
-    expect(migrated?.traceparent).toBe(
-      v0PayloadFixtures.settlementConfirmationV0.traceparent
-    );
+    expect(migrated?.traceparent).toBe(v0PayloadFixtures.settlementConfirmationV0.traceparent);
   });
 
   it("migrates resource indexing v0 to v1", () => {

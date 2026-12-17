@@ -50,22 +50,18 @@ function sanitizeDatabaseUrl(url: string): string {
   }
 }
 
-function runStep(
-  name: string,
-  command: string[],
-  env?: Record<string, string>
-): DrillStep {
+function runStep(name: string, command: string[], env?: Record<string, string>): DrillStep {
   const step: DrillStep = {
     name,
     startMs: Date.now(),
-    status: "in-progress",
+    status: "in-progress"
   };
 
   console.log(`\n▸ ${name}...`);
 
   const result = spawnSync(command[0], command.slice(1), {
     env: { ...process.env, ...env },
-    encoding: "utf-8",
+    encoding: "utf-8"
   });
 
   step.endMs = Date.now();
@@ -109,13 +105,7 @@ async function runDrill(): Promise<void> {
   const drillStartMs = Date.now();
 
   // Step 1: Create backup
-  steps.push(
-    runStep("Create encrypted backup", [
-      "pnpm",
-      "tsx",
-      "scripts/backup.ts",
-    ])
-  );
+  steps.push(runStep("Create encrypted backup", ["pnpm", "tsx", "scripts/backup.ts"]));
 
   if (steps[steps.length - 1].status === "failed") {
     console.error("\n✗ Drill failed at backup stage");
@@ -125,7 +115,7 @@ async function runDrill(): Promise<void> {
 
   // Find the backup file created
   const backups = spawnSync("ls", ["-t", backupDir, "-1"], {
-    encoding: "utf-8",
+    encoding: "utf-8"
   });
   const backupFile = backups.stdout.split("\n").find((f) => f.endsWith(".enc"));
 
@@ -144,7 +134,7 @@ async function runDrill(): Promise<void> {
       "tsx",
       "scripts/verify-backup.ts",
       backupPath,
-      manifestPath,
+      manifestPath
     ])
   );
 
@@ -162,7 +152,7 @@ async function runDrill(): Promise<void> {
     "tsx",
     "scripts/restore-backup.ts",
     backupPath,
-    manifestPath,
+    manifestPath
   ]);
 
   steps.push(restoreStep);
@@ -185,13 +175,12 @@ async function runDrill(): Promise<void> {
       "tsx",
       "scripts/reconcile-backup.ts",
       restoredDbUrl,
-      databaseUrl,
+      databaseUrl
     ])
   );
 
   const drillEndMs = Date.now();
-  const overallStatus =
-    steps.every((s) => s.status === "passed") ? "passed" : "failed";
+  const overallStatus = steps.every((s) => s.status === "passed") ? "passed" : "failed";
 
   reportDrill(drillId, timestamp, sourceDatabase, steps, drillStartMs);
 
@@ -225,12 +214,12 @@ function reportDrill(
       name: s.name,
       startMs: s.startMs,
       endMs: s.endMs,
-      status: s.status,
+      status: s.status
       // error field intentionally omitted to avoid sensitive data in final report
     })),
     totalDurationMs,
     overallStatus: steps.every((s) => s.status === "passed") ? "passed" : "failed",
-    rtoByStage,
+    rtoByStage
   };
 
   console.log("\n" + "=".repeat(60));
@@ -269,9 +258,7 @@ async function main() {
   try {
     await runDrill();
   } catch (error) {
-    console.error(
-      `✗ Drill error: ${error instanceof Error ? error.message : String(error)}`
-    );
+    console.error(`✗ Drill error: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
 }

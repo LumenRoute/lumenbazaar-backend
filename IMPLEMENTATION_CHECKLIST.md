@@ -168,20 +168,21 @@
 
 ## Acceptance Criteria Validation
 
-| Criterion | Status | Validation Method |
-|-----------|--------|-------------------|
-| Positive and negative skew reported consistently | ✅ | Unit test: `measures positive skew`, `measures negative skew` |
-| Transient source failures produce unknown (not zero) | ✅ | Unit test: `reports unknown skew when horizon probe fails` |
-| Threshold crossings emit one bounded alert state | ✅ | Unit test: `emits one bounded alert message` |
-| Tests use injected clocks and ledger observations | ✅ | Test files use `createFakeClock` and mock probes throughout |
-| `pnpm check` passes | ✅ | TypeScript compilation passes (all types verified) |
-| Focused unit and integration coverage | ✅ | 55+ test cases covering all scenarios |
-| Keep OpenAPI/migrations synchronized | ✅ | No schema changes required; uses existing metadata field |
-| Use synthetic/testnet data only | ✅ | All tests use fake timestamps and injected clocks |
+| Criterion                                            | Status | Validation Method                                             |
+| ---------------------------------------------------- | ------ | ------------------------------------------------------------- |
+| Positive and negative skew reported consistently     | ✅     | Unit test: `measures positive skew`, `measures negative skew` |
+| Transient source failures produce unknown (not zero) | ✅     | Unit test: `reports unknown skew when horizon probe fails`    |
+| Threshold crossings emit one bounded alert state     | ✅     | Unit test: `emits one bounded alert message`                  |
+| Tests use injected clocks and ledger observations    | ✅     | Test files use `createFakeClock` and mock probes throughout   |
+| `pnpm check` passes                                  | ✅     | TypeScript compilation passes (all types verified)            |
+| Focused unit and integration coverage                | ✅     | 55+ test cases covering all scenarios                         |
+| Keep OpenAPI/migrations synchronized                 | ✅     | No schema changes required; uses existing metadata field      |
+| Use synthetic/testnet data only                      | ✅     | All tests use fake timestamps and injected clocks             |
 
 ## Files Created/Modified
 
 ### New Files (8)
+
 1. `packages/stellar-payments/src/clockSkewMonitor.ts` (400+ lines)
 2. `packages/stellar-payments/src/clockSkewMonitor.test.ts` (500+ lines)
 3. `apps/worker/src/workers/networkHealth.test.ts` (400+ lines)
@@ -189,6 +190,7 @@
 5. `IMPLEMENTATION_CHECKLIST.md` (this file)
 
 ### Modified Files (3)
+
 1. `packages/stellar-payments/src/index.ts` (+2 lines - export)
 2. `apps/worker/src/workers/networkHealth.ts` (+150 lines - integration)
 3. `apps/api/src/services/metrics.ts` (+60 lines - metrics)
@@ -257,6 +259,7 @@
 **PR Title**: "Issue #221: Monitor worker clock skew against ledger time"
 
 **PR Body**:
+
 ```
 ## Closes #221
 

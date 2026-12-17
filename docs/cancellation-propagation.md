@@ -64,7 +64,7 @@ The `SettlementService.settle()` method now accepts an optional `signal` in `Set
 ```typescript
 export type SettlementSettleOptions = {
   feeCeilingOverride?: FeeCeilingOverride;
-  signal?: AbortSignal;  // ← Cancellation signal
+  signal?: AbortSignal; // ← Cancellation signal
 };
 ```
 
@@ -96,7 +96,7 @@ try {
 } catch (error) {
   // If settlement was cancelled, don't mark as failed; let reconciliation handle it
   if (error instanceof DOMException && error.name === "AbortError") {
-    throw error;  // Propagate cancellation, don't fail
+    throw error; // Propagate cancellation, don't fail
   }
   throw error;
 }
@@ -134,7 +134,7 @@ export type X402VerificationInput = {
   paymentPayload: ExactStellarPaymentPayload;
   paymentRequirements: ExactStellarPaymentRequirements;
   normalizedRequest: NormalizedVerifyPaymentRequest;
-  signal?: AbortSignal;  // ← Passed from settlement service
+  signal?: AbortSignal; // ← Passed from settlement service
 };
 ```
 
@@ -194,9 +194,12 @@ Helper utilities for cancellation handling:
 ```typescript
 import { withCancellation } from "../services/cancellation.js";
 
-return withCancellation(async (signal) => {
-  return await settlementService.settle(payload, { signal });
-}, { retryable: false, context: "settlement" });
+return withCancellation(
+  async (signal) => {
+    return await settlementService.settle(payload, { signal });
+  },
+  { retryable: false, context: "settlement" }
+);
 ```
 
 ## Listener Cleanup

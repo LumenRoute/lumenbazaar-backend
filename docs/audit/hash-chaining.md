@@ -9,6 +9,7 @@ This system implements tamper-evident hash chaining for audit logs to provide cr
 ### No Secrets in the Chain
 
 The hash chain excludes:
+
 - API keys, tokens, and credentials
 - Signatures and signed payloads
 - Seed phrases and mnemonics
@@ -20,6 +21,7 @@ Sensitive metadata fields are redacted before computing digests, ensuring that t
 ### Deterministic Canonicalization
 
 Record digests use canonical JSON serialization with:
+
 - Sorted object keys for deterministic ordering
 - Fixed field ordering (version, id, correlationId, actorType, actorId, action, targetType, targetId, createdAt, metadata)
 - Redacted sensitive fields excluded entirely
@@ -33,6 +35,7 @@ The digest version (`AUDIT_DIGEST_VERSION = 1`) enables future changes to the ca
 ### Monotonic Ordering with Sequence Numbers
 
 Each audit log record receives a monotonically increasing `sequenceNumber` assigned by the database:
+
 - Enables gap detection (records deleted)
 - Prevents reordering attacks
 - Anchors records to a specific position in the chain
@@ -65,6 +68,7 @@ For each audit record, a digest is created:
 ### Record Hash
 
 SHA-256 of the canonical digest JSON:
+
 ```
 recordHash = SHA256(JSON.stringify(canonicalDigest))
 ```
@@ -72,6 +76,7 @@ recordHash = SHA256(JSON.stringify(canonicalDigest))
 ### Chain Hash
 
 Links the record to its predecessor to detect insertion, deletion, or reordering:
+
 ```
 chainHash = SHA256(JSON.stringify({
   record: recordHash,
@@ -83,6 +88,7 @@ chainHash = SHA256(JSON.stringify({
 ### Predecessor Link
 
 Each record stores the previous record's chain hash:
+
 - Genesis record (sequence 1): `predecessorHash = "GENESIS"`
 - Subsequent records: `predecessorHash = previousRecord.chainHash`
 
@@ -103,19 +109,23 @@ ALTER TABLE "AuditLog" ADD COLUMN "predecessorHash" TEXT;
 The `AuditChainVerifier` performs comprehensive verification:
 
 ### 1. Genesis Validation
+
 - First record (sequence 1) has `predecessorHash = "GENESIS"`
 - Record hash matches canonical digest
 
 ### 2. Chain Continuity
+
 - Sequence numbers are monotonic without gaps
 - Each record's `predecessorHash` matches the previous record's `chainHash`
 - All records have same digest version
 
 ### 3. Record Integrity
+
 - Record hash matches canonical digest (detects content tampering)
 - Chain hash correctly links to predecessor (detects insertion/deletion/reordering)
 
 ### 4. Anomaly Detection
+
 - **Deletion**: Missing sequence numbers indicate deleted records
 - **Insertion**: Records inserted would break chain hash links
 - **Reordering**: Out-of-order sequences or predecessor mismatches
@@ -124,6 +134,7 @@ The `AuditChainVerifier` performs comprehensive verification:
 ## Redacted Fields
 
 Sensitive metadata fields are automatically excluded from digests:
+
 - `signature`, `signatureHash`
 - `usageHash`, `paymentHash`, `idempotencyKey`
 - `secretKey`, `privateKey`, `seedPhrase`, `mnemonic`
@@ -137,12 +148,15 @@ Redaction is case-insensitive on key names for robustness.
 ## API Endpoints
 
 ### GET /audit/checkpoints
+
 Retrieve checkpoint records for external verification or backup.
 
 **Query Parameters:**
+
 - `fromSequence` (optional): Start from specific sequence number
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -165,9 +179,11 @@ Retrieve checkpoint records for external verification or backup.
 **Security Note:** Checkpoints exclude actor identifiers, correlationId, and metadata content to minimize data exposure for external verification.
 
 ### POST /audit/verify
+
 Verify the entire audit chain for tampering.
 
 **Response (Valid Chain):**
+
 ```json
 {
   "success": true,
@@ -179,6 +195,7 @@ Verify the entire audit chain for tampering.
 ```
 
 **Response (Broken Chain):**
+
 ```json
 {
   "success": true,
@@ -196,9 +213,11 @@ Verify the entire audit chain for tampering.
 ```
 
 ### GET /audit/chain/status
+
 Lightweight health check for chain integrity.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -230,8 +249,8 @@ const record = await auditService.record({
   }
 });
 
-console.log(record.recordHash);    // SHA-256 of canonical digest
-console.log(record.chainHash);     // SHA-256 of chain link
+console.log(record.recordHash); // SHA-256 of canonical digest
+console.log(record.chainHash); // SHA-256 of chain link
 console.log(record.sequenceNumber); // Position in chain
 ```
 
@@ -246,7 +265,7 @@ if (!verification.isValid) {
   console.error("Broken at sequence:", verification.brokenAt?.sequenceNumber);
   console.error("Expected hash:", verification.brokenAt?.expectedHash);
   console.error("Actual hash:", verification.brokenAt?.actualHash);
-  
+
   if (verification.missingRecords) {
     console.error("Missing records:", verification.missingRecords);
   }
@@ -289,6 +308,7 @@ const verification = await auditService.verifyChain();
 ### Redaction Without Invalidation
 
 Redaction of sensitive fields (e.g., from metadata) does not invalidate the chain because:
+
 1. Sensitive fields are excluded from digest computation
 2. Changing redacted fields doesn't change the record hash
 3. Chain hash only depends on record hash and predecessor hash
@@ -298,6 +318,7 @@ This allows safe retention policies without breaking evidence.
 ### Retention and Purging
 
 Records can be archived or purged with their hash values preserved:
+
 1. Export checkpoints before purging
 2. Document the final chainHash before removal
 3. Verify chain one last time
@@ -308,10 +329,12 @@ Records can be archived or purged with their hash values preserved:
 ### Unit Tests
 
 Located in `packages/shared/src/audit/`:
+
 - `auditDigest.test.ts`: Digest creation, hashing, canonicalization
 - `auditChainVerification.test.ts`: Chain verification, tampering detection
 
 Run with:
+
 ```bash
 pnpm test packages/shared/src/audit/
 ```
@@ -319,14 +342,17 @@ pnpm test packages/shared/src/audit/
 ### Integration Tests
 
 Located in `apps/api/src/services/`:
+
 - `auditHashChaining.integration.test.ts`: Full chain lifecycle, database integration
 
 Run with:
+
 ```bash
 pnpm test apps/api/src/services/auditHashChaining.integration.test.ts
 ```
 
 Test coverage includes:
+
 - Recording with hash chain
 - Chaining multiple records
 - Checkpoint generation
@@ -346,6 +372,7 @@ Test coverage includes:
 ### Database Indexes
 
 Create indexes for verification queries:
+
 ```sql
 CREATE INDEX "AuditLog_sequenceNumber_idx" ON "AuditLog" ("sequenceNumber");
 CREATE INDEX "AuditLog_createdAt_sequenceNumber_idx" ON "AuditLog" ("createdAt", "sequenceNumber");
@@ -354,6 +381,7 @@ CREATE INDEX "AuditLog_createdAt_sequenceNumber_idx" ON "AuditLog" ("createdAt",
 ### Checkpoint Export
 
 For large audit logs (100k+ records), checkpoint export is paginated:
+
 ```typescript
 // Export in batches
 let fromSequence = 1;
@@ -384,6 +412,7 @@ while (fromSequence < totalRecords) {
 ### Threat Model
 
 The hash chain detects:
+
 - ✅ Record modification (content tampering)
 - ✅ Record deletion
 - ✅ Record insertion
@@ -391,6 +420,7 @@ The hash chain detects:
 - ✅ Predecessor link tampering
 
 The hash chain does **not**:
+
 - ❌ Prove records occurred at claimed time (requires timestamping service)
 - ❌ Prevent creation of false records (requires application-level authorization)
 - ❌ Prevent concurrent modification of records (use transactions)

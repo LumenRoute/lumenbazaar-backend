@@ -256,7 +256,10 @@ describe("SSRF Protection", () => {
     const originalUrl = "https://example.com/webhook";
 
     it("accepts HTTPS redirect to public domain", () => {
-      const result = validateRedirectTarget("https://example.com/webhook?redirect=true", originalUrl);
+      const result = validateRedirectTarget(
+        "https://example.com/webhook?redirect=true",
+        originalUrl
+      );
       expect(result.valid).toBe(true);
     });
 
@@ -282,7 +285,10 @@ describe("SSRF Protection", () => {
     });
 
     it("rejects redirect to AWS metadata endpoint", () => {
-      const result = validateRedirectTarget("https://169.254.169.254/latest/meta-data/", originalUrl);
+      const result = validateRedirectTarget(
+        "https://169.254.169.254/latest/meta-data/",
+        originalUrl
+      );
       expect(result.valid).toBe(false);
     });
 
@@ -306,7 +312,9 @@ describe("SSRF Protection", () => {
   describe("validateHostnameResolution", () => {
     it("rejects resolution when DNS fails", async () => {
       // Mock a hostname that won't resolve
-      const result = await validateHostnameResolution("this-hostname-definitely-does-not-exist-12345.invalid");
+      const result = await validateHostnameResolution(
+        "this-hostname-definitely-does-not-exist-12345.invalid"
+      );
       expect(result.valid).toBe(false);
       if (!result.valid) {
         expect(result.reason).toContain("Unable to resolve");

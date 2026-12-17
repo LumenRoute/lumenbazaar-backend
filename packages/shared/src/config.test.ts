@@ -397,4 +397,64 @@ describe("loadConfig", () => {
     );
     expect(() => loadConfig({ SCHEMA_CACHE_TTL_MS: "0" })).toThrow(ZodError);
   });
+
+  it("bounds webhook delivery by default and from the environment", () => {
+    expect(loadConfig({}).webhookDelivery).toEqual({
+      maxInFlightGlobal: 50,
+      maxInFlightPerSeller: 5,
+      maxQueueDepth: 10_000,
+      maxAttempts: 5,
+      requestTimeoutMs: 10_000,
+      initialBackoffMs: 5_000,
+      maxBackoffMs: 300_000,
+      deferMs: 5_000,
+      leaseTtlMs: 60_000,
+      circuit: {
+        failureThreshold: 5,
+        cooldownMs: 60_000,
+        halfOpenMaxProbes: 1
+      }
+    });
+    expect(
+      loadConfig({
+        WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL: "8",
+        WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER: "2",
+        WEBHOOK_DELIVERY_MAX_QUEUE_DEPTH: "32",
+        WEBHOOK_DELIVERY_CIRCUIT_FAILURE_THRESHOLD: "2",
+        WEBHOOK_DELIVERY_CIRCUIT_HALF_OPEN_MAX_PROBES: "1"
+      }).webhookDelivery
+    ).toMatchObject({
+      maxInFlightGlobal: 8,
+      maxInFlightPerSeller: 2,
+      maxQueueDepth: 32,
+      circuit: { failureThreshold: 2, halfOpenMaxProbes: 1 }
+    });
+  });
+
+  it("rejects infeasible webhook delivery budgets at startup", () => {
+    expect(() =>
+      loadConfig({
+        WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL: "2",
+        WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER: "3"
+      })
+    ).toThrow("must not exceed");
+    expect(() =>
+      loadConfig({
+        WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS: "10000",
+        WEBHOOK_DELIVERY_MAX_BACKOFF_MS: "5000"
+      })
+    ).toThrow("must not be below");
+    expect(() =>
+      loadConfig({
+        WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS: "10000",
+        WEBHOOK_DELIVERY_LEASE_TTL_MS: "5000"
+      })
+    ).toThrow("must not be below");
+    expect(() =>
+      loadConfig({
+        WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER: "1",
+        WEBHOOK_DELIVERY_CIRCUIT_HALF_OPEN_MAX_PROBES: "2"
+      })
+    ).toThrow("must not exceed");
+  });
 });

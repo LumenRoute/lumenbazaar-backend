@@ -181,10 +181,7 @@ export class AuditChainVerifier {
   /**
    * Verify a chain link is correctly computed.
    */
-  private static verifyChainHash(
-    record: StoredAuditChainRecord,
-    predecessorHash: string
-  ): boolean {
+  private static verifyChainHash(record: StoredAuditChainRecord, predecessorHash: string): boolean {
     const computedHash = computeAuditChainHash(
       record.recordHash,
       predecessorHash,
@@ -197,10 +194,7 @@ export class AuditChainVerifier {
    * Check if a record was present in the chain at a specific sequence number.
    * Does not fully verify the entire chain, only the specific record position.
    */
-  static verifyRecordPresence(
-    record: StoredAuditChainRecord,
-    previousChainHash: string
-  ): boolean {
+  static verifyRecordPresence(record: StoredAuditChainRecord, previousChainHash: string): boolean {
     return this.verifyChainHash(record, previousChainHash);
   }
 }

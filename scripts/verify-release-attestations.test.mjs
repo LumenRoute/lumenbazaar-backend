@@ -3,24 +3,24 @@
  * Uses synthetic fixtures only, no production data.
  */
 
-import { test } from 'node:test';
-import assert from 'node:assert';
-import fs from 'fs';
-import path from 'path';
-import os from 'os';
+import { test } from "node:test";
+import assert from "node:assert";
+import fs from "fs";
+import path from "path";
+import os from "os";
 import {
   VerificationResult,
   verifyChecksums,
   verifySBOM,
   verifyProvenance,
-  verifyToolchainMetadata,
-} from './verify-release-attestations.mjs';
+  verifyToolchainMetadata
+} from "./verify-release-attestations.mjs";
 
 /**
  * Create a temporary directory for test fixtures.
  */
 function createTempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'sbom-test-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "sbom-test-"));
 }
 
 /**
@@ -30,60 +30,55 @@ function cleanupTempDir(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
-test('VerificationResult tracks pass/fail counts', () => {
+test("VerificationResult tracks pass/fail counts", () => {
   const result = new VerificationResult();
-  result.check('test pass', true, 'detail');
-  result.check('test fail', false, 'detail');
+  result.check("test pass", true, "detail");
+  result.check("test fail", false, "detail");
 
   assert.strictEqual(result.passed, 1);
   assert.strictEqual(result.failed, 1);
   assert.strictEqual(result.checks.length, 2);
 });
 
-test('VerificationResult reports with no errors', () => {
+test("VerificationResult reports with no errors", () => {
   const result = new VerificationResult();
-  result.check('test', true);
+  result.check("test", true);
 
   // Should not throw
   result.report();
 });
 
-test('VerificationResult throws on failure', () => {
+test("VerificationResult throws on failure", () => {
   const result = new VerificationResult();
-  result.check('test', false, 'failed');
+  result.check("test", false, "failed");
 
   assert.throws(() => {
     result.report();
   }, /Verification failed/);
 });
 
-test('verifySBOM passes with valid CycloneDX and SPDX files', () => {
+test("verifySBOM passes with valid CycloneDX and SPDX files", () => {
   const tempDir = createTempDir();
   try {
     // Create valid SBOM files
     const cycloneDXSBOM = {
-      bomFormat: 'CycloneDX',
-      specVersion: '1.4',
-      components: [
-        { type: 'library', name: 'zod', version: '4.1.12' },
-      ],
+      bomFormat: "CycloneDX",
+      specVersion: "1.4",
+      components: [{ type: "library", name: "zod", version: "4.1.12" }]
     };
 
     const spdxSBOM = {
-      spdxVersion: 'SPDX-2.3',
+      spdxVersion: "SPDX-2.3",
       packages: [],
-      relationships: [],
+      relationships: []
     };
 
     fs.writeFileSync(
-      path.join(tempDir, 'sbom-cyclonedx-0.1.0-abc1234.json'),
-      JSON.stringify(cycloneDXSBOM),
+      path.join(tempDir, "sbom-cyclonedx-0.1.0-abc1234.json"),
+      JSON.stringify(cycloneDXSBOM)
     );
 
-    fs.writeFileSync(
-      path.join(tempDir, 'sbom-spdx-0.1.0-abc1234.json'),
-      JSON.stringify(spdxSBOM),
-    );
+    fs.writeFileSync(path.join(tempDir, "sbom-spdx-0.1.0-abc1234.json"), JSON.stringify(spdxSBOM));
 
     const result = new VerificationResult();
     verifySBOM(result, tempDir);
@@ -95,26 +90,20 @@ test('verifySBOM passes with valid CycloneDX and SPDX files', () => {
   }
 });
 
-test('verifySBOM fails when SBOM directory missing', () => {
+test("verifySBOM fails when SBOM directory missing", () => {
   const result = new VerificationResult();
-  verifySBOM(result, '/nonexistent/sbom/dir');
+  verifySBOM(result, "/nonexistent/sbom/dir");
 
   assert.strictEqual(result.failed >= 2, true);
-  assert(result.errors.some((e) => e.includes('does not exist')));
+  assert(result.errors.some((e) => e.includes("does not exist")));
 });
 
-test('verifySBOM fails when SBOM is malformed JSON', () => {
+test("verifySBOM fails when SBOM is malformed JSON", () => {
   const tempDir = createTempDir();
   try {
-    fs.writeFileSync(
-      path.join(tempDir, 'sbom-cyclonedx-0.1.0-abc1234.json'),
-      '{invalid json}',
-    );
+    fs.writeFileSync(path.join(tempDir, "sbom-cyclonedx-0.1.0-abc1234.json"), "{invalid json}");
 
-    fs.writeFileSync(
-      path.join(tempDir, 'sbom-spdx-0.1.0-abc1234.json'),
-      '{"valid": "json"}',
-    );
+    fs.writeFileSync(path.join(tempDir, "sbom-spdx-0.1.0-abc1234.json"), '{"valid": "json"}');
 
     const result = new VerificationResult();
     verifySBOM(result, tempDir);
@@ -125,25 +114,25 @@ test('verifySBOM fails when SBOM is malformed JSON', () => {
   }
 });
 
-test('verifyChecksums fails when checksum file missing', () => {
+test("verifyChecksums fails when checksum file missing", () => {
   const result = new VerificationResult();
-  verifyChecksums(result, '/nonexistent/artifact.json');
+  verifyChecksums(result, "/nonexistent/artifact.json");
 
   assert(result.failed >= 2);
-  assert(result.errors.some((e) => e.includes('does not exist')));
+  assert(result.errors.some((e) => e.includes("does not exist")));
 });
 
-test('verifyChecksums passes with valid SHA256SUMS format', () => {
+test("verifyChecksums passes with valid SHA256SUMS format", () => {
   const tempDir = createTempDir();
   try {
-    const artifactFile = path.join(tempDir, 'openapi.json');
+    const artifactFile = path.join(tempDir, "openapi.json");
     const checksumFile = `${artifactFile}.sha256`;
 
     // Create a test artifact
     fs.writeFileSync(artifactFile, '{"test": "data"}');
 
     // Create SHA256SUMS with correct hash
-    const hash = 'abcd1234' + '0'.repeat(56);
+    const hash = "abcd1234" + "0".repeat(56);
     fs.writeFileSync(checksumFile, `${hash}  openapi.json\n`);
 
     const result = new VerificationResult();
@@ -156,40 +145,40 @@ test('verifyChecksums passes with valid SHA256SUMS format', () => {
   }
 });
 
-test('verifyChecksums fails when checksums file is empty', () => {
+test("verifyChecksums fails when checksums file is empty", () => {
   const tempDir = createTempDir();
   try {
-    const artifactFile = path.join(tempDir, 'openapi.json');
+    const artifactFile = path.join(tempDir, "openapi.json");
     const checksumFile = `${artifactFile}.sha256`;
 
-    fs.writeFileSync(artifactFile, 'test');
-    fs.writeFileSync(checksumFile, '');
+    fs.writeFileSync(artifactFile, "test");
+    fs.writeFileSync(checksumFile, "");
 
     const result = new VerificationResult();
     verifyChecksums(result, artifactFile);
 
     assert(result.failed >= 1);
-    assert(result.errors.some((e) => e.includes('not empty')));
+    assert(result.errors.some((e) => e.includes("not empty")));
   } finally {
     cleanupTempDir(tempDir);
   }
 });
 
-test('verifyProvenance passes with valid metadata', () => {
+test("verifyProvenance passes with valid metadata", () => {
   const tempDir = createTempDir();
   try {
     const metadata = {
-      projectName: 'lumenbazaar-backend',
-      projectVersion: '0.1.0',
-      sourceRevision: 'abc1234567890def',
-      lockfileHash: 'a'.repeat(64),
-      sbomFiles: ['sbom-cyclonedx-0.1.0-abc1234.json'],
-      generatedAt: new Date().toISOString(),
+      projectName: "lumenbazaar-backend",
+      projectVersion: "0.1.0",
+      sourceRevision: "abc1234567890def",
+      lockfileHash: "a".repeat(64),
+      sbomFiles: ["sbom-cyclonedx-0.1.0-abc1234.json"],
+      generatedAt: new Date().toISOString()
     };
 
     fs.writeFileSync(
-      path.join(tempDir, 'sbom-metadata-0.1.0-abc1234.json'),
-      JSON.stringify(metadata),
+      path.join(tempDir, "sbom-metadata-0.1.0-abc1234.json"),
+      JSON.stringify(metadata)
     );
 
     const result = new VerificationResult();
@@ -202,7 +191,7 @@ test('verifyProvenance passes with valid metadata', () => {
   }
 });
 
-test('verifyProvenance fails when metadata missing', () => {
+test("verifyProvenance fails when metadata missing", () => {
   const tempDir = createTempDir();
   try {
     const result = new VerificationResult();
@@ -214,55 +203,55 @@ test('verifyProvenance fails when metadata missing', () => {
   }
 });
 
-test('verifyProvenance fails when lockfileHash missing', () => {
+test("verifyProvenance fails when lockfileHash missing", () => {
   const tempDir = createTempDir();
   try {
     const metadata = {
-      projectName: 'lumenbazaar-backend',
-      sourceRevision: 'abc1234567890def',
+      projectName: "lumenbazaar-backend",
+      sourceRevision: "abc1234567890def"
       // lockfileHash missing
     };
 
     fs.writeFileSync(
-      path.join(tempDir, 'sbom-metadata-0.1.0-abc1234.json'),
-      JSON.stringify(metadata),
+      path.join(tempDir, "sbom-metadata-0.1.0-abc1234.json"),
+      JSON.stringify(metadata)
     );
 
     const result = new VerificationResult();
     verifyProvenance(result, tempDir);
 
     assert(result.failed >= 1);
-    assert(result.errors.some((e) => e.includes('lockfileHash')));
+    assert(result.errors.some((e) => e.includes("lockfileHash")));
   } finally {
     cleanupTempDir(tempDir);
   }
 });
 
-test('verifyProvenance fails when sourceRevision missing', () => {
+test("verifyProvenance fails when sourceRevision missing", () => {
   const tempDir = createTempDir();
   try {
     const metadata = {
-      projectName: 'lumenbazaar-backend',
-      lockfileHash: 'a'.repeat(64),
+      projectName: "lumenbazaar-backend",
+      lockfileHash: "a".repeat(64)
       // sourceRevision missing
     };
 
     fs.writeFileSync(
-      path.join(tempDir, 'sbom-metadata-0.1.0-abc1234.json'),
-      JSON.stringify(metadata),
+      path.join(tempDir, "sbom-metadata-0.1.0-abc1234.json"),
+      JSON.stringify(metadata)
     );
 
     const result = new VerificationResult();
     verifyProvenance(result, tempDir);
 
     assert(result.failed >= 1);
-    assert(result.errors.some((e) => e.includes('sourceRevision')));
+    assert(result.errors.some((e) => e.includes("sourceRevision")));
   } finally {
     cleanupTempDir(tempDir);
   }
 });
 
-test('verifyToolchainMetadata passes with valid engines', () => {
+test("verifyToolchainMetadata passes with valid engines", () => {
   const result = new VerificationResult();
   verifyToolchainMetadata(result);
 

@@ -19,6 +19,7 @@ Creates a request-scoped cancellation signal using Node.js `AsyncLocalStorage`:
 - `assertRequestNotCancelled()` - Throws if cancellation detected
 
 **Key Design:**
+
 - Uses native `AbortController` for cancellation
 - Listens to socket "close" event for client disconnects
 - Implicit propagation through async boundaries (no explicit parameter passing)
@@ -40,6 +41,7 @@ app.addHook("onRequest", (request, reply, done) => {
 ```
 
 **How It Works:**
+
 1. For each request, create an `AbortController`
 2. Listen to `request.socket.close` event
 3. When client disconnects → `controller.abort()`
@@ -52,6 +54,7 @@ app.addHook("onRequest", (request, reply, done) => {
 Added signal support to settlement operations:
 
 **Changes:**
+
 - `SettlementSettleOptions` now includes optional `signal?: AbortSignal`
 - Checks for cancellation at key points:
   - Early validation (before parsing)
@@ -72,7 +75,7 @@ try {
 } catch (error) {
   // Don't mark as failed; let reconciliation handle it
   if (error instanceof DOMException && error.name === "AbortError") {
-    throw error;  // Propagate, don't fail
+    throw error; // Propagate, don't fail
   }
   throw error;
 }
@@ -93,6 +96,7 @@ app.post("/v1/settle", async (request, reply) => {
 ```
 
 **Error Handling:**
+
 - If `AbortError` → record as "pending" reconciliation (not failure)
 - If other error → record as normal failure
 
@@ -107,11 +111,12 @@ export type X402VerificationInput = {
   paymentPayload: ExactStellarPaymentPayload;
   paymentRequirements: ExactStellarPaymentRequirements;
   normalizedRequest: NormalizedVerifyPaymentRequest;
-  signal?: AbortSignal;  // ← New field
+  signal?: AbortSignal; // ← New field
 };
 ```
 
 Adapters should use this signal for:
+
 - HTTP requests to Horizon/Soroban RPC
 - Long-running verification/settlement operations
 - Abort early when signal is aborted
@@ -136,7 +141,6 @@ Helper utilities for cancellation handling:
   - Context creation and propagation
   - Signal retrieval
   - Concurrent request isolation
-  
 - `apps/api/src/services/cancellation.test.ts`
   - Signal composition
   - Error handling
@@ -181,21 +185,25 @@ Error Handling
 ## Acceptance Criteria - Status
 
 ✅ **Client disconnect cancels supported downstream work**
+
 - Socket close detected → AbortController.abort()
 - All pending operations receive signal
 - Database, RPC, HTTP operations can be cancelled
 
 ✅ **Cancellation listeners are always cleaned up**
+
 - Uses native AbortSignal (no manual cleanup)
 - Socket listener removed when socket closes
 - No resource leaks
 
 ✅ **Settlement ambiguity handed to reconciliation rather than declared failed**
+
 - Cancelled operations throw AbortError
 - Settlement service doesn't mark as "failed"
 - Attempt stays in claimed state for reconciliation
 
 ✅ **Integration tests cover disconnects at database, HTTP, and RPC boundaries**
+
 - `settlement.cancellation.integration.test.ts` covers:
   - Cancellation during verification (HTTP/RPC boundary)
   - Cancellation during settlement (signing boundary)
@@ -203,6 +211,7 @@ Error Handling
   - Attempt state preservation
 
 ✅ **Validation requirements met**
+
 - Uses synthetic/testnet data only (no secrets added)
 - No private keys, tokens, or credentials
 - Payment states fail closed properly
@@ -210,6 +219,7 @@ Error Handling
 ## Scope Verification
 
 ✅ **In Scope:**
+
 - Request-scoped cancellation signal (AsyncLocalStorage-based)
 - Propagation through service and client boundaries
 - Settlement service cancellation handling
@@ -217,6 +227,7 @@ Error Handling
 - Tests at all boundaries
 
 ✅ **Out of Scope (Not Addressed):**
+
 - Application-level changes beyond payment processing
 - Protocol or CI/infrastructure changes
 - Unrelated refactoring
@@ -224,6 +235,7 @@ Error Handling
 ## Security & Protocol Constraints
 
 ✅ **Met:**
+
 - No secrets, private keys, or credentials added
 - Uses testnet data in tests only
 - Payment states fail closed

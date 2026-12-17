@@ -88,7 +88,11 @@ describe("Search Route - Link Headers", () => {
 
     // Navigate to page 2
     if (page1.nextCursor) {
-      const page2 = await searchService.search({ q: "weather", limit: 10, cursor: page1.nextCursor });
+      const page2 = await searchService.search({
+        q: "weather",
+        limit: 10,
+        cursor: page1.nextCursor
+      });
       expect(page2.previousCursor).not.toBeNull();
       expect(page2.previousCursor).toBeTruthy();
     }
@@ -215,7 +219,7 @@ describe("Search Route - Link Headers", () => {
     if (page1.nextCursor) {
       // The cursor should be base64url encoded
       expect(page1.nextCursor).toMatch(/^[A-Za-z0-9_-]+$/);
-      
+
       // Verify it's valid JSON when decoded
       const decoded = Buffer.from(page1.nextCursor, "base64url").toString("utf8");
       const parsed = JSON.parse(decoded);

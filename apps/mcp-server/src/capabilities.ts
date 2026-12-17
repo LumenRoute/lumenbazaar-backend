@@ -147,12 +147,9 @@ export function computeCapabilityLastModified(document: CapabilityDocument): str
 }
 
 /** Compare an `If-None-Match` header value against a document ETag. */
-export function etagMatches(
-  headerValue: string | string[] | undefined,
-  etag: string
-): boolean {
+export function etagMatches(headerValue: string | string[] | undefined, etag: string): boolean {
   const values =
-    headerValue === undefined ? [] : (Array.isArray(headerValue) ? headerValue : [headerValue]);
+    headerValue === undefined ? [] : Array.isArray(headerValue) ? headerValue : [headerValue];
   if (values.length === 0) return false;
   const normalize = (value: string) => value.replace(/^W\//i, "");
   const target = normalize(etag);

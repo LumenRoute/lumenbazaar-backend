@@ -32,7 +32,9 @@ describe("RPC Finality Retry Logic", () => {
       })
     };
 
-    fetchSpy = vi.spyOn(global, "fetch").mockResolvedValueOnce(mockResponse as Record<string, unknown>);
+    fetchSpy = vi
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(mockResponse as Record<string, unknown>);
 
     const result = await resolveRpcFinalityTestable({
       rpcUrl: "http://localhost:8000/soroban/rpc",
@@ -54,7 +56,9 @@ describe("RPC Finality Retry Logic", () => {
       })
     };
 
-    fetchSpy = vi.spyOn(global, "fetch").mockResolvedValueOnce(mockResponse as Record<string, unknown>);
+    fetchSpy = vi
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(mockResponse as Record<string, unknown>);
 
     const result = await resolveRpcFinalityTestable({
       rpcUrl: "http://localhost:8000/soroban/rpc",

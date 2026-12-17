@@ -303,6 +303,7 @@ Listener Cleanup
 ## Comparison: Before vs After
 
 ### BEFORE (No Cancellation)
+
 ```
 Client Disconnects
         │
@@ -326,6 +327,7 @@ Latency increases under high churn
 ```
 
 ### AFTER (With Cancellation)
+
 ```
 Client Disconnects
         │

@@ -7,6 +7,7 @@ Implemented a complete structured error catalog system for SDK and API consumers
 ## Files Created
 
 ### 1. Error Catalog Core (`packages/shared/src/errorCatalog.ts`)
+
 - 22 public error codes with complete metadata
 - `ErrorCatalogEntry` type defining required fields
 - `validateErrorCatalog()` function for integrity checking
@@ -14,6 +15,7 @@ Implemented a complete structured error catalog system for SDK and API consumers
 - Catalog version and metadata tracking
 
 **Key Features**:
+
 - All required fields present: code, httpStatus, category, retryable, retryGuidance, safeUserMessage, documentation, isPublic
 - Payment errors include reconciliation guidance
 - Safe user messages validated against sensitive patterns
@@ -21,7 +23,9 @@ Implemented a complete structured error catalog system for SDK and API consumers
 - Support for maxRetries configuration
 
 ### 2. Test Suite (`packages/shared/src/errorCatalog.test.ts`)
+
 Comprehensive tests covering:
+
 - **Completeness**: All error codes from errors.ts are documented; no extra codes
 - **Uniqueness**: No duplicate codes in catalog
 - **Required Fields**: All entries have required metadata
@@ -35,6 +39,7 @@ Comprehensive tests covering:
 Test count: 25+ focused assertions
 
 ### 3. Generator Script (`scripts/generate-error-catalog.ts`)
+
 - Reads error catalog metadata and generates machine-readable and human-readable documentation
 - **Deterministic output**: Alphabetically sorted, no timestamps
 - **Machine-readable**: `docs/api/error-catalog.json`
@@ -47,6 +52,7 @@ Test count: 25+ focused assertions
 ### 4. Generated Catalog Files
 
 #### `docs/api/error-catalog.json`
+
 - Machine-readable, versioned catalog
 - 22 entries, one per public error code
 - Alphabetically sorted for determinism
@@ -64,14 +70,15 @@ Test count: 25+ focused assertions
         "safeUserMessage": "...",
         "documentation": "...",
         "isPublic": true,
-        "maxRetries": 3,  // optional
-        "reconciliation": "..."  // optional, payment errors only
+        "maxRetries": 3, // optional
+        "reconciliation": "..." // optional, payment errors only
       }
     }
   }
   ```
 
 #### `docs/api/error-catalog.md`
+
 - Human-readable documentation of all errors
 - Error categories and retry strategy explanation
 - Detailed entry for each code with:
@@ -85,6 +92,7 @@ Test count: 25+ focused assertions
 - CI guard documentation
 
 ### 5. Error Handling Guide (`docs/api/ERROR_HANDLING.md`)
+
 - Comprehensive guide for SDK/API consumers
 - Error response format and interpretation
 - HTTP status code mapping
@@ -97,15 +105,20 @@ Test count: 25+ focused assertions
 ## Integration Points
 
 ### Package Exports (`packages/shared/src/index.ts`)
+
 - Added `export * from "./errorCatalog.js"` to expose error catalog to consumers
 
 ### Package Scripts (`package.json`)
+
 Added two new scripts:
+
 - `pnpm error-catalog:generate` - Generate the catalog
 - `pnpm error-catalog:check` - Check if catalog is current (fails if stale)
 
 ### CI Integration (`pnpm check`)
+
 Updated check script to include `pnpm error-catalog:check` which:
+
 - Validates all error codes are documented
 - Ensures no undocumented additions
 - Fails with clear error messages if catalog is out of date
@@ -113,23 +126,23 @@ Updated check script to include `pnpm error-catalog:check` which:
 
 ## Error Categories
 
-| Category | Count | Examples |
-|----------|-------|----------|
-| validation | 7 | VALIDATION_FAILED, INVALID_PAYMENT_PAYLOAD, AMOUNT_MISMATCH |
-| authentication | 5 | UNAUTHORIZED, FORBIDDEN, INVALID_SIGNATURE, AUTH_EXPIRED |
-| resource | 2 | RESOURCE_NOT_FOUND, SELLER_NOT_FOUND |
-| payment | 4 | PAYMENT_REQUIRED, REPLAY_DETECTED, TRUSTLINE_REQUIRED, SETTLEMENT_FAILED |
-| infrastructure | 4 | INTERNAL_ERROR, RATE_LIMITED, SETTLEMENT_FAILED |
+| Category       | Count | Examples                                                                 |
+| -------------- | ----- | ------------------------------------------------------------------------ |
+| validation     | 7     | VALIDATION_FAILED, INVALID_PAYMENT_PAYLOAD, AMOUNT_MISMATCH              |
+| authentication | 5     | UNAUTHORIZED, FORBIDDEN, INVALID_SIGNATURE, AUTH_EXPIRED                 |
+| resource       | 2     | RESOURCE_NOT_FOUND, SELLER_NOT_FOUND                                     |
+| payment        | 4     | PAYMENT_REQUIRED, REPLAY_DETECTED, TRUSTLINE_REQUIRED, SETTLEMENT_FAILED |
+| infrastructure | 4     | INTERNAL_ERROR, RATE_LIMITED, SETTLEMENT_FAILED                          |
 
 **Total**: 22 error codes (some overlap: SETTLEMENT_FAILED is payment+infrastructure)
 
 ## Retry Guidance Distribution
 
-| Guidance | Count | Examples |
-|----------|-------|----------|
-| never_retry | 14 | Validation, auth, conflict errors |
-| safe_to_retry | 1 | PAYMENT_REQUIRED |
-| backoff_required | 7 | Rate limits, 5xx, infrastructure, domain verification |
+| Guidance         | Count | Examples                                              |
+| ---------------- | ----- | ----------------------------------------------------- |
+| never_retry      | 14    | Validation, auth, conflict errors                     |
+| safe_to_retry    | 1     | PAYMENT_REQUIRED                                      |
+| backoff_required | 7     | Rate limits, 5xx, infrastructure, domain verification |
 
 **Max Retries**: 1-3 depending on error (3 typical for transient issues, 1 for dependency setup)
 
@@ -147,6 +160,7 @@ The system ensures:
 8. **Payment Reconciliation**: All payment errors have recovery guidance
 
 **CI Failure Messages** name the offending code and suggest how to fix:
+
 ```
 ❌ Error codes in errors.ts but missing from catalog:
    - NEW_ERROR_CODE
@@ -157,6 +171,7 @@ The system ensures:
 ## Testing Strategy
 
 All tests are **focused and synthetic**:
+
 - No real error codes are modified for testing
 - Test data uses existing catalog entries
 - Tests validate both positive cases (everything is correct) and negative cases (validation catches errors)
@@ -164,6 +179,7 @@ All tests are **focused and synthetic**:
 - Safe message patterns validated against real-world attack vectors
 
 **Test Coverage**:
+
 - 25+ focused assertions across completeness, uniqueness, fields, retry logic, safe messages, HTTP codes, categories, validation, and determinism
 
 ## Constraints Satisfied
@@ -181,6 +197,7 @@ All tests are **focused and synthetic**:
 ## Backward Compatibility
 
 ✅ All changes are additive:
+
 - Existing error codes unchanged
 - Existing HTTP status mappings unchanged
 - New exports in shared package (no breaking changes)
@@ -192,11 +209,13 @@ All tests are **focused and synthetic**:
 New errors should be added as follows:
 
 1. Add code to `packages/shared/src/errors.ts`:
+
    ```typescript
-   "MY_NEW_ERROR"
+   "MY_NEW_ERROR";
    ```
 
 2. Add entry to `packages/shared/src/errorCatalog.ts`:
+
    ```typescript
    MY_NEW_ERROR: {
      code: "MY_NEW_ERROR",
@@ -218,6 +237,7 @@ New errors should be added as follows:
 ## Validation Results
 
 **All validations pass** (ready to run):
+
 - `validateErrorCatalog()` returns no errors
 - No codes missing from catalog or vice versa
 - All required fields present
@@ -228,17 +248,17 @@ New errors should be added as follows:
 
 ## Files Summary
 
-| File | Type | Lines | Purpose |
-|------|------|-------|---------|
-| `packages/shared/src/errorCatalog.ts` | Core | 400+ | Error catalog definition and validation |
-| `packages/shared/src/errorCatalog.test.ts` | Tests | 350+ | Comprehensive test suite (25+ assertions) |
-| `scripts/generate-error-catalog.ts` | Script | 200+ | Generator for JSON and markdown catalogs |
-| `docs/api/error-catalog.json` | Generated | Auto | Machine-readable catalog (22 entries) |
-| `docs/api/error-catalog.md` | Generated | Auto | Human-readable error documentation |
-| `docs/api/ERROR_HANDLING.md` | Docs | 200+ | Consumer guide for error handling |
-| `package.json` | Config | Updated | Added error-catalog scripts and CI check |
-| `packages/shared/src/index.ts` | Export | Updated | Export error catalog to consumers |
-| `AUDIT_REPORT_#111.md` | Report | 80 | Audit findings and recommendations |
+| File                                       | Type      | Lines   | Purpose                                   |
+| ------------------------------------------ | --------- | ------- | ----------------------------------------- |
+| `packages/shared/src/errorCatalog.ts`      | Core      | 400+    | Error catalog definition and validation   |
+| `packages/shared/src/errorCatalog.test.ts` | Tests     | 350+    | Comprehensive test suite (25+ assertions) |
+| `scripts/generate-error-catalog.ts`        | Script    | 200+    | Generator for JSON and markdown catalogs  |
+| `docs/api/error-catalog.json`              | Generated | Auto    | Machine-readable catalog (22 entries)     |
+| `docs/api/error-catalog.md`                | Generated | Auto    | Human-readable error documentation        |
+| `docs/api/ERROR_HANDLING.md`               | Docs      | 200+    | Consumer guide for error handling         |
+| `package.json`                             | Config    | Updated | Added error-catalog scripts and CI check  |
+| `packages/shared/src/index.ts`             | Export    | Updated | Export error catalog to consumers         |
+| `AUDIT_REPORT_#111.md`                     | Report    | 80      | Audit findings and recommendations        |
 
 **Total New Code**: ~1200 lines (core, tests, scripts, docs)
 

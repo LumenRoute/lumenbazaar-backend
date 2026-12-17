@@ -128,7 +128,11 @@ describe("Link Headers Integration", () => {
       expect(page1.nextCursor).not.toBeNull();
 
       if (page1.nextCursor) {
-        const page2 = await searchService.search({ q: "weather", limit: 5, cursor: page1.nextCursor });
+        const page2 = await searchService.search({
+          q: "weather",
+          limit: 5,
+          cursor: page1.nextCursor
+        });
         expect(page2.previousCursor).not.toBeNull();
         expect(page2.previousCursor).toBeTruthy();
 

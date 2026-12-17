@@ -17,6 +17,7 @@ Link: <URI>; rel="next", <URI>; rel="prev"
 ```
 
 Example:
+
 ```
 Link: <https://api.example/v1/discovery/resources?network=stellar:testnet&cursor=abc123>; rel="next", <https://api.example/v1/discovery/resources?network=stellar:testnet&cursor=xyz789>; rel="prev"
 ```
@@ -63,11 +64,13 @@ All query parameters from the original request are preserved in link targets. Th
 ### Example
 
 Request:
+
 ```
 GET /v1/discovery/resources?network=stellar:testnet&asset=USDC&type=http&limit=25
 ```
 
 Response Link header (first page):
+
 ```
 Link: <https://api.example/v1/discovery/resources?network=stellar:testnet&asset=USDC&type=http&limit=25&cursor=abc123>; rel="next"
 ```
@@ -128,10 +131,10 @@ export type SearchResult = {
 Utility functions for Link header generation:
 
 ```typescript
-export function generateLinkHeader(options: LinkHeaderOptions): string | null
-export function setLinkHeader(reply: FastifyReply, options: LinkHeaderOptions): void
-export function updateCursorInUrl(urlString: string, newCursor: string): string
-export function getFullRequestUrl(request: { url: string; headers: Record<string, any> }): string
+export function generateLinkHeader(options: LinkHeaderOptions): string | null;
+export function setLinkHeader(reply: FastifyReply, options: LinkHeaderOptions): void;
+export function updateCursorInUrl(urlString: string, newCursor: string): string;
+export function getFullRequestUrl(request: { url: string; headers: Record<string, any> }): string;
 ```
 
 #### Route Integration
@@ -178,7 +181,7 @@ Standard Link header parsing (RFC 5988):
 function parseLink(headerValue) {
   const links = {};
   if (!headerValue) return links;
-  
+
   const parts = headerValue.split(",");
   parts.forEach((part) => {
     const urlMatch = part.match(/<([^>]+)>/);
@@ -202,12 +205,12 @@ if (links.next) {
 ```javascript
 async function* paginate(initialUrl) {
   let url = initialUrl;
-  
+
   while (url) {
     const response = await fetch(url);
     const data = await response.json();
     yield data.resources;
-    
+
     const links = parseLink(response.headers.get("link"));
     url = links.next || null;
   }

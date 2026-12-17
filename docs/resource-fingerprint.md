@@ -23,6 +23,7 @@ These seven properties define what makes a resource unique from a functional per
 ### Properties NOT Included
 
 The fingerprint **explicitly excludes**:
+
 - **name** — Descriptive label
 - **description** — Human-readable documentation
 - **inputSchema, outputSchema** — API signature details
@@ -46,6 +47,7 @@ Example: `https://API.EXAMPLE.COM/service` and `https://api.example.com/service`
 ### Collision Safety
 
 Field encoding prevents boundary collisions:
+
 - Each field is encoded as `fieldNameLength:fieldName|valueLength:value|`
 - This prevents cases like `"ab" + "c"` colliding with `"a" + "bc"`
 - SHA-256 digestion ensures cryptographic collision resistance
@@ -204,6 +206,7 @@ Tests the database schema:
 ### Example 1: Duplicate with Different Name
 
 **Resource A:**
+
 ```json
 {
   "name": "Fast API Gateway",
@@ -217,9 +220,10 @@ Tests the database schema:
 ```
 
 **Resource B (Duplicate):**
+
 ```json
 {
-  "name": "Premium API Access",  // Different name
+  "name": "Premium API Access", // Different name
   "url": "https://api.provider.com/service",
   "network": "stellar:testnet",
   "assetCode": "USDC",
@@ -234,6 +238,7 @@ Tests the database schema:
 ### Example 2: Different Asset Issuer
 
 **Resource A:**
+
 ```json
 {
   "url": "https://exchange.provider.com/trade",
@@ -244,11 +249,12 @@ Tests the database schema:
 ```
 
 **Resource C (Different):**
+
 ```json
 {
   "url": "https://exchange.provider.com/trade",
   "assetCode": "USD",
-  "assetIssuer": "GBBD47UZQ2EORUNQVU5R72XQV5IMLIQV2N26ESJQXYDUO4RZK4RIBUX",  // Different issuer
+  "assetIssuer": "GBBD47UZQ2EORUNQVU5R72XQV5IMLIQV2N26ESJQXYDUO4RZK4RIBUX", // Different issuer
   "amount": "50.0000000"
 }
 ```
@@ -279,6 +285,7 @@ If the fingerprinting algorithm needs updates (e.g., to include new canonical pr
 5. **New resources** computed with v2, create new collision detection
 
 Example version transition:
+
 ```typescript
 // v2 might include routeTemplate as canonical property
 function computeResourceFingerprintV2(inputs: ResourceFingerprintInputsV2): ResourceFingerprint {
@@ -292,7 +299,7 @@ function computeResourceFingerprintV2(inputs: ResourceFingerprintInputsV2): Reso
 const collisions = await db.resourceFingerprint.findMany({
   where: {
     hash: fingerprint.hash,
-    version: fingerprint.version  // Version-scoped collision detection
+    version: fingerprint.version // Version-scoped collision detection
   }
 });
 ```
@@ -326,7 +333,7 @@ for (const resource of resources) {
 ✓ **Collision and migration tests included** — resourceFingerprint.test.ts and integration tests  
 ✓ **Database migrations synchronized** — prisma/schema.prisma and migration SQL match exactly  
 ✓ **Synthetic/testnet data only** — Tests use hardcoded testnet Stellar addresses  
-✓ **No secrets in code** — Fingerprinting uses public payment terms only  
+✓ **No secrets in code** — Fingerprinting uses public payment terms only
 
 ## Files Modified
 

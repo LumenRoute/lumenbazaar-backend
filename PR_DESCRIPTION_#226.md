@@ -1,6 +1,7 @@
 # PR Description: Settlement Ledger Sequence Monotonicity Validation
 
 ## Title
+
 Validate settlement ledger sequence monotonicity - Closes #226
 
 ## Description
@@ -29,6 +30,7 @@ The solution implements comprehensive ledger sequence validation at the settleme
 ### Implementation Details
 
 #### Core Module
+
 - **New File**: `packages/stellar-payments/src/settlementLedgerSequenceValidation.ts`
 - **Functions**:
   - `validateLedgerSequenceMonotonicity()` - Validates ledger sequence
@@ -36,6 +38,7 @@ The solution implements comprehensive ledger sequence validation at the settleme
 - **Coverage**: All validation rules tested (28 unit tests, 11 integration tests)
 
 #### Integration Point
+
 - **Modified File**: `apps/worker/src/workers/settlementConfirmation.ts`
 - **Integration**: Validation called before settlement persistence
 - **Actions**:
@@ -45,14 +48,14 @@ The solution implements comprehensive ledger sequence validation at the settleme
 
 #### Validation Rules
 
-| Scenario | Action |
-|----------|--------|
-| Initial observation | Accept |
-| Forward progression | Accept |
-| Idempotent reobservation | Accept |
-| Equal-ledger conflict | Audit |
-| Regressive sequence | Reject & Quarantine |
-| Finality contradiction | Reject & Quarantine |
+| Scenario                 | Action              |
+| ------------------------ | ------------------- |
+| Initial observation      | Accept              |
+| Forward progression      | Accept              |
+| Idempotent reobservation | Accept              |
+| Equal-ledger conflict    | Audit               |
+| Regressive sequence      | Reject & Quarantine |
+| Finality contradiction   | Reject & Quarantine |
 
 ### Test Coverage
 
@@ -102,15 +105,18 @@ The solution implements comprehensive ledger sequence validation at the settleme
 ### Files Changed
 
 **New Files** (3):
+
 - `packages/stellar-payments/src/settlementLedgerSequenceValidation.ts` (145 lines)
 - `packages/stellar-payments/src/settlementLedgerSequenceValidation.test.ts` (370 lines)
 - `packages/stellar-payments/src/settlementLedgerSequenceValidation.integration.test.ts` (380 lines)
 
 **Modified Files** (2):
+
 - `packages/stellar-payments/src/index.ts` (+1 export)
 - `apps/worker/src/workers/settlementConfirmation.ts` (~50 lines integration)
 
 **Documentation** (4):
+
 - `docs/settlement-ledger-sequence-validation.md` - Full technical documentation
 - `docs/LEDGER-SEQUENCE-QUICK-REFERENCE.md` - Developer quick reference
 - `IMPLEMENTATION_SUMMARY_#226.md` - Project summary
@@ -128,16 +134,19 @@ The solution implements comprehensive ledger sequence validation at the settleme
 ### Deployment Notes
 
 **Pre-Deployment**:
+
 - Run `pnpm check` to verify all validations pass
 - Review test coverage reports
 - Inspect audit log structure (no changes needed)
 
 **During Deployment**:
+
 - No data migration required
 - No configuration changes required
 - Settlement confirmation handler automatically validates on next reconciliation
 
 **Post-Deployment**:
+
 - Monitor audit logs for `settlement.ledger_sequence_conflict` entries
 - Alert on regressive sequences (indicates network issues)
 - Review equal-ledger conflicts (indicates multi-endpoint disagreement)
@@ -185,6 +194,7 @@ The solution implements comprehensive ledger sequence validation at the settleme
 ### Examples
 
 #### ✓ Valid Forward Progression
+
 ```typescript
 // First reconciliation: confirms at ledger 100
 { status: "valid", reason: "forward" }
@@ -194,6 +204,7 @@ The solution implements comprehensive ledger sequence validation at the settleme
 ```
 
 #### ✗ Regressive Sequence (Rejected)
+
 ```typescript
 // Confirmed at ledger 150, but endpoint returns 100
 { status: "conflict", reason: "regressive" }
@@ -202,6 +213,7 @@ The solution implements comprehensive ledger sequence validation at the settleme
 ```
 
 #### ⚠ Equal-Ledger Conflict (Audited)
+
 ```typescript
 // Endpoint A: ledger 100, tx_123
 // Endpoint B: ledger 100, tx_456
@@ -243,6 +255,7 @@ pnpm prisma:validate
 ### Follow-Up PRs (Future)
 
 Potential enhancements for future PRs:
+
 1. Endpoint reputation tracking (disable problematic endpoints)
 2. Multi-endpoint consensus before state advancement
 3. Automated conflict resolution for common cases

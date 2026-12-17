@@ -21,7 +21,9 @@ export async function registerAuditVerificationRoutes(
    * Does not expose actor details, metadata content, or correlation IDs.
    */
   app.get("/audit/checkpoints", async (request, reply) => {
-    const fromSequence = request.query.fromSequence ? Number(request.query.fromSequence) : undefined;
+    const fromSequence = request.query.fromSequence
+      ? Number(request.query.fromSequence)
+      : undefined;
 
     try {
       const checkpoints = await auditService.getCheckpoint(fromSequence);

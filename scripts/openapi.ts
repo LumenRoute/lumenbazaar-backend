@@ -13,11 +13,10 @@ import {
 } from "../apps/api/src/services/conformance.js";
 import {
   detectChanges,
+  formatReport,
   generateReport,
   loadCompatibilityDecisions,
-  formatReport,
-  writeReportArtifact,
-  type OpenApiSpec
+  writeReportArtifact
 } from "./openapiBreakingChangeDetector.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,7 +28,10 @@ export function computeSha256(content: string | Buffer): string {
 export function resolveTargetCommit(checkOnly: boolean, existingCommit?: string): string {
   const commitArgIndex = process.argv.indexOf("--commit");
   if (commitArgIndex !== -1 && process.argv[commitArgIndex + 1]) {
-    return process.argv[commitArgIndex + 1];
+    const commitArg = process.argv[commitArgIndex + 1];
+    if (commitArg) {
+      return commitArg;
+    }
   }
 
   if (checkOnly && existingCommit && existingCommit !== "unspecified") {
@@ -325,9 +327,9 @@ export async function checkBreakingChanges(options: { baselineDir?: string } = {
 // Auto-run when executed directly via tsx / node
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const generateOnly = process.argv.includes("--generate-only");
-  
+
   await generateReleaseArtifacts();
-  
+
   if (!generateOnly && !process.argv.includes("--skip-breaking-change-check")) {
     await checkBreakingChanges();
   }

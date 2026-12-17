@@ -102,7 +102,7 @@ The adapter uses Horizon API and Soroban RPC clients. These should support the `
 
 ```typescript
 const response = await fetch(url, {
-  signal: abortSignal,
+  signal: abortSignal
   // ... other options
 });
 ```
@@ -162,13 +162,13 @@ export async function settleExact(input: X402VerificationInput) {
     // Verify signature and prepare transaction
     const response = await sign({
       payload: input.paymentPayload,
-      signal: input.signal  // Pass signal
+      signal: input.signal // Pass signal
     });
 
     // Submit to Stellar
     const result = await submitToStellar({
       transaction: response,
-      signal: input.signal  // Pass signal
+      signal: input.signal // Pass signal
     });
 
     return mapResult(result);

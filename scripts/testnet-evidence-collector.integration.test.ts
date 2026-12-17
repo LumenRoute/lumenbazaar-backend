@@ -211,10 +211,9 @@ describe("EvidenceCollector - Master Orchestrator", () => {
   it("should collect full evidence chain", async () => {
     const mockFetch = vi.fn(async (url: string) => {
       if (url.includes("/version")) {
-        return new Response(
-          JSON.stringify({ commit: "a".repeat(40), app: "api" }),
-          { status: 200 }
-        );
+        return new Response(JSON.stringify({ commit: "a".repeat(40), app: "api" }), {
+          status: 200
+        });
       }
       if (url.includes("/v1/supported")) {
         return new Response(
@@ -399,13 +398,7 @@ describe("Evidence Integrity Verification", () => {
       },
       integrity: {
         collectionIntegrityHash: "c".repeat(64),
-        evidenceChain: [
-          "a".repeat(40),
-          "mig_123",
-          "d".repeat(64),
-          "e".repeat(64),
-          "receipt_123"
-        ]
+        evidenceChain: ["a".repeat(40), "mig_123", "d".repeat(64), "e".repeat(64), "receipt_123"]
       }
     };
 

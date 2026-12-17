@@ -15,7 +15,7 @@ import {
 } from "@lumenbazaar/shared";
 import { settlementReconciliationJobId } from "@lumenbazaar/stellar-payments";
 import { createBullMqConnection, createBullMqQueue, queueNames, type QueueName } from "./queues.js";
-import { quarantineInvalidJob, handleQuarantineJob } from "./quarantine.js";
+import { quarantineInvalidJob } from "./quarantine.js";
 import { handleNetworkHealth, type NetworkHealthJobData } from "./workers/networkHealth.js";
 import { handleOutboxRelay, type OutboxRelayJobData } from "./workers/outboxRelay.js";
 import { handleOutboxCleanup, type OutboxCleanupJobData } from "./workers/outboxCleanup.js";
@@ -39,6 +39,8 @@ import {
   type StalePaymentCleanupJobData
 } from "./workers/stalePaymentCleanup.js";
 import { handleResourcePurge, type ResourcePurgeJobData } from "./workers/resourcePurge.js";
+import { createRedisWebhookDeliveryControl } from "./workers/webhookDeliveryControl.js";
+import { handleWebhookDelivery } from "./workers/webhookDeliveryJob.js";
 
 async function traceWorkerJob(
   job: Job<Record<string, unknown>>,
@@ -189,6 +191,7 @@ export class BullMqWorkerBackend implements WorkerBackend {
   private readonly deadLetterQueue: Queue;
   private readonly resourceIndexingQueue: Queue;
   private readonly searchSyncQueue: Queue;
+  private readonly webhookDeliveryQueue: Queue;
 
   constructor(private readonly config: AppConfig) {
     this.connection = createBullMqConnection(config);
@@ -196,6 +199,7 @@ export class BullMqWorkerBackend implements WorkerBackend {
     this.deadLetterQueue = createBullMqQueue(queueNames.deadLetter, config);
     this.resourceIndexingQueue = createBullMqQueue(queueNames.resourceIndexing, config);
     this.searchSyncQueue = createBullMqQueue(queueNames.searchSync, config);
+    this.webhookDeliveryQueue = createBullMqQueue(queueNames.webhookDelivery, config);
   }
 
   async start() {
@@ -413,6 +417,55 @@ export class BullMqWorkerBackend implements WorkerBackend {
       )
     );
 
+    const webhookControl = createRedisWebhookDeliveryControl(
+      this.connection,
+      this.config.webhookDelivery
+    );
+    this.workers.push(
+      new Worker(
+        queueNames.webhookDelivery,
+        async (job: Job<Record<string, unknown>>) =>
+          traceWorkerJob(job, queueNames.webhookDelivery, async () => {
+            const payload = await validateJobPayload(
+              job,
+              queueNames.webhookDelivery,
+              this.deadLetterQueue
+            );
+            if (payload === null) return;
+
+            await handleWebhookDelivery(job as Job<unknown>, {
+              config: this.config.webhookDelivery,
+              control: webhookControl,
+              queue: this.webhookDeliveryQueue,
+              resolveSellerStatus: resolveSellerStatusFromDb,
+              persistAttempt: async (record, eventId) => {
+                const prisma = getPrismaClient();
+                const event = await prisma.webhookEvent.findUnique({ where: { eventId } });
+                if (event === null) return;
+                await prisma.webhookDeliveryAttempt.create({
+                  data: {
+                    eventId: event.id,
+                    endpointId: record.endpointId,
+                    attemptNumber: record.attemptNumber,
+                    requestUrl: record.requestUrl,
+                    requestHeaders: record.requestHeaders,
+                    statusCode: record.statusCode,
+                    responseBodyTruncated: record.responseBodyTruncated,
+                    latencyMs: record.latencyMs,
+                    errorClass: record.errorClass,
+                    createdAt: new Date(record.createdAt)
+                  }
+                });
+              }
+            });
+            this.recordProcessedJob(job, queueNames.webhookDelivery);
+          }),
+        {
+          connection: this.connection
+        }
+      )
+    );
+
     await Promise.all(this.workers.map(async (worker) => worker.waitUntilReady()));
     await this.resumePendingSettlements();
   }
@@ -423,7 +476,8 @@ export class BullMqWorkerBackend implements WorkerBackend {
       this.settlementQueue.close(),
       this.deadLetterQueue.close(),
       this.resourceIndexingQueue.close(),
-      this.searchSyncQueue.close()
+      this.searchSyncQueue.close(),
+      this.webhookDeliveryQueue.close()
     ]);
     await this.connection.quit();
     await disconnectPrismaClient();

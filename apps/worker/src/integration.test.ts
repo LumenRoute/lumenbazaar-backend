@@ -12,10 +12,7 @@ import {
   type StalePaymentCleanupJobData,
   type WebhookDeliveryJobInput
 } from "./workers/index.js";
-import {
-  type OutboxRelayJobData,
-  type OutboxCleanupJobData
-} from "./workers/index.js";
+import { type OutboxRelayJobData, type OutboxCleanupJobData } from "./workers/index.js";
 
 // ============================================================================
 // Integration Test Suite: Enqueue → Validate → Handler Flow
@@ -379,11 +376,7 @@ describe("Integration: Distributed Tracing Through Envelopes", () => {
       network: "stellar:pubnet"
     };
 
-    const envelope = createJobEnvelope(
-      schemaIds.settlementConfirmation,
-      payload,
-      traceparent
-    );
+    const envelope = createJobEnvelope(schemaIds.settlementConfirmation, payload, traceparent);
 
     expect(envelope.traceparent).toBe(traceparent);
 
@@ -397,11 +390,7 @@ describe("Integration: Distributed Tracing Through Envelopes", () => {
       versionId: "v1.2.3"
     };
 
-    const envelope = createJobEnvelope(
-      schemaIds.resourceIndexing,
-      payload,
-      traceparent
-    );
+    const envelope = createJobEnvelope(schemaIds.resourceIndexing, payload, traceparent);
 
     expect(envelope.traceparent).toBe(traceparent);
 

@@ -37,9 +37,7 @@ describe("ResourceFingerprintService", () => {
         payTo: "GCZST3XVCDTUJ76ZAV2HA72KYQP5ULVK2OJ5L3JWMNFXR26NXJZ7CUD"
       };
 
-      mockDb.resourceFingerprint.findMany.mockResolvedValue([
-        { resourceId: input.resourceId }
-      ]);
+      mockDb.resourceFingerprint.findMany.mockResolvedValue([{ resourceId: input.resourceId }]);
 
       const result = await service.registerResourceFingerprint(input);
 
@@ -246,7 +244,11 @@ describe("ResourceFingerprintService", () => {
 
       expect(result).toEqual([
         { id: "flag_1", resourceId: "resource_1", collidingResourceIds: ["resource_2"] },
-        { id: "flag_2", resourceId: "resource_3", collidingResourceIds: ["resource_4", "resource_5"] }
+        {
+          id: "flag_2",
+          resourceId: "resource_3",
+          collidingResourceIds: ["resource_4", "resource_5"]
+        }
       ]);
 
       expect(mockDb.resourceDuplicateFlag.findMany).toHaveBeenCalledWith({

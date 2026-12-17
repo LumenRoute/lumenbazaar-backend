@@ -168,9 +168,7 @@ export async function handleNetworkHealth(job: Job<NetworkHealthJobData>) {
         `Clock skew measured: ${skewMeasurement.skewMs}ms (absolute: ${skewMeasurement.absoluteSkewMs}ms, status: ${skewMeasurement.status})`
       );
     } else {
-      job.log(
-        `Clock skew measurement unavailable: ${skewMeasurement.reason ?? "unknown reason"}`
-      );
+      job.log(`Clock skew measurement unavailable: ${skewMeasurement.reason ?? "unknown reason"}`);
     }
 
     if (skewAlert.alertActive) {

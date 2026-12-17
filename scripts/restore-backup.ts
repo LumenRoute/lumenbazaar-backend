@@ -36,9 +36,7 @@ interface BackupManifest {
 function getEncryptionKey(): Buffer {
   const keyEnv = process.env.BACKUP_ENCRYPTION_KEY;
   if (!keyEnv) {
-    throw new Error(
-      "BACKUP_ENCRYPTION_KEY environment variable is required"
-    );
+    throw new Error("BACKUP_ENCRYPTION_KEY environment variable is required");
   }
 
   try {
@@ -50,7 +48,7 @@ function getEncryptionKey(): Buffer {
   } catch (error) {
     throw new Error(
       `Invalid BACKUP_ENCRYPTION_KEY: must be base64-encoded 32-byte key. ` +
-      `${error instanceof Error ? error.message : String(error)}`
+        `${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
@@ -63,20 +61,20 @@ function refuseProductionRestore(primaryDbUrl: string): void {
   const prodPatterns = [
     /prod|production|live|main(?:_db)?/i,
     /^[a-z]*_prod/i,
-    "lumenbazaar", // Default assumed to be primary
+    "lumenbazaar" // Default assumed to be primary
   ];
 
   for (const pattern of prodPatterns) {
-    const matches = 
-      typeof pattern === "string" 
+    const matches =
+      typeof pattern === "string"
         ? primaryDbName.toLowerCase().includes(pattern.toLowerCase())
         : pattern.test(primaryDbName);
-    
+
     if (matches) {
       throw new Error(
         `RESTORE REFUSED: Detected primary/production database "${primaryDbName}". ` +
-        `Restore is only allowed to isolated test databases. ` +
-        `Set PRIMARY_DATABASE_URL to override if you're certain.`
+          `Restore is only allowed to isolated test databases. ` +
+          `Set PRIMARY_DATABASE_URL to override if you're certain.`
       );
     }
   }
@@ -98,28 +96,20 @@ async function createTestDatabase(
   const password = parsed.password || "postgres";
 
   const pgpassEnv = {
-    PGPASSWORD: password,
+    PGPASSWORD: password
   };
 
   const createResult = spawnSync(
     "psql",
-    [
-      "-h", host,
-      "-p", port,
-      "-U", user,
-      "-d", "postgres",
-      "-c", `CREATE DATABASE ${dbName};`,
-    ],
+    ["-h", host, "-p", port, "-U", user, "-d", "postgres", "-c", `CREATE DATABASE ${dbName};`],
     {
       env: { ...process.env, ...pgpassEnv },
-      encoding: "utf-8",
+      encoding: "utf-8"
     }
   );
 
   if (createResult.status !== 0) {
-    throw new Error(
-      `Failed to create test database: ${createResult.stderr || "unknown error"}`
-    );
+    throw new Error(`Failed to create test database: ${createResult.stderr || "unknown error"}`);
   }
 
   const dbUrl = `postgresql://${user}:${password}@${host}:${port}/${dbName}`;
@@ -129,16 +119,20 @@ async function createTestDatabase(
     const terminateResult = spawnSync(
       "psql",
       [
-        "-h", host,
-        "-p", port,
-        "-U", user,
-        "-d", "postgres",
+        "-h",
+        host,
+        "-p",
+        port,
+        "-U",
+        user,
+        "-d",
+        "postgres",
         "-c",
-        `SELECT pg_terminate_backend(pg_stat_activity.pid) FROM pg_stat_activity WHERE pg_stat_activity.datname = '${dbName}' AND pid <> pg_backend_pid();`,
+        `SELECT pg_terminate_backend(pg_stat_activity.pid) FROM pg_stat_activity WHERE pg_stat_activity.datname = '${dbName}' AND pid <> pg_backend_pid();`
       ],
       {
         env: { ...process.env, ...pgpassEnv },
-        encoding: "utf-8",
+        encoding: "utf-8"
       }
     );
 
@@ -146,15 +140,20 @@ async function createTestDatabase(
     const dropResult = spawnSync(
       "psql",
       [
-        "-h", host,
-        "-p", port,
-        "-U", user,
-        "-d", "postgres",
-        "-c", `DROP DATABASE IF EXISTS ${dbName};`,
+        "-h",
+        host,
+        "-p",
+        port,
+        "-U",
+        user,
+        "-d",
+        "postgres",
+        "-c",
+        `DROP DATABASE IF EXISTS ${dbName};`
       ],
       {
         env: { ...process.env, ...pgpassEnv },
-        encoding: "utf-8",
+        encoding: "utf-8"
       }
     );
 
@@ -166,10 +165,7 @@ async function createTestDatabase(
   return { dbUrl, dbName, cleanup };
 }
 
-async function decryptBackup(
-  backupPath: string,
-  manifest: BackupManifest
-): Promise<string> {
+async function decryptBackup(backupPath: string, manifest: BackupManifest): Promise<string> {
   console.log("\nDecrypting backup...");
 
   const encryptionKey = getEncryptionKey();
@@ -177,11 +173,7 @@ async function decryptBackup(
   const iv = Buffer.from(manifest.iv, "base64");
   const authTag = Buffer.from(manifest.authTag, "base64");
 
-  const decipher = createDecipheriv(
-    manifest.encryptionAlgorithm,
-    encryptionKey,
-    iv
-  );
+  const decipher = createDecipheriv(manifest.encryptionAlgorithm, encryptionKey, iv);
   decipher.setAuthTag(authTag);
 
   const decryptedChunks: Buffer[] = [];
@@ -198,11 +190,7 @@ async function decryptBackup(
     });
 
     decipher.on("error", (error: Error) => {
-      reject(
-        new Error(
-          `Decryption failed (wrong key?): ${error.message}`
-        )
-      );
+      reject(new Error(`Decryption failed (wrong key?): ${error.message}`));
     });
 
     decipher.write(backupData);
@@ -210,31 +198,22 @@ async function decryptBackup(
   });
 }
 
-async function restoreToDatabase(
-  decryptedDump: string,
-  targetDbUrl: string
-): Promise<void> {
+async function restoreToDatabase(decryptedDump: string, targetDbUrl: string): Promise<void> {
   console.log("\nRestoring to database...");
 
   const parsed = new URL(targetDbUrl);
   const pgpassEnv = {
-    PGPASSWORD: parsed.password || "postgres",
+    PGPASSWORD: parsed.password || "postgres"
   };
 
-  const psqlResult = spawnSync(
-    "psql",
-    [targetDbUrl, "--no-password"],
-    {
-      input: decryptedDump,
-      env: { ...process.env, ...pgpassEnv },
-      encoding: "utf-8",
-    }
-  );
+  const psqlResult = spawnSync("psql", [targetDbUrl, "--no-password"], {
+    input: decryptedDump,
+    env: { ...process.env, ...pgpassEnv },
+    encoding: "utf-8"
+  });
 
   if (psqlResult.status !== 0) {
-    throw new Error(
-      `Restore failed: ${psqlResult.stderr || "unknown error"}`
-    );
+    throw new Error(`Restore failed: ${psqlResult.stderr || "unknown error"}`);
   }
 
   console.log("✓ Database restored");
@@ -248,7 +227,7 @@ async function applyMigrations(restoredDbUrl: string): Promise<void> {
     ["exec", "prisma", "migrate", "deploy", "--schema", "prisma/schema.prisma"],
     {
       env: { ...process.env, DATABASE_URL: restoredDbUrl },
-      stdio: "inherit",
+      stdio: "inherit"
     }
   );
 
@@ -291,7 +270,7 @@ async function restoreBackup(): Promise<void> {
       ["tsx", "scripts/verify-backup.ts", backupPath, manifestPath],
       {
         env: { ...process.env },
-        stdio: "inherit",
+        stdio: "inherit"
       }
     );
 
@@ -336,13 +315,9 @@ async function restoreBackup(): Promise<void> {
 
     console.log("\n✓ Restore completed successfully!");
     console.log(`\nRestored database URL:\n${restoredDbUrl}`);
-    console.log(
-      `\nCleanup with:\nnode scripts/migrations.mjs cleanup ${dbName}`
-    );
+    console.log(`\nCleanup with:\nnode scripts/migrations.mjs cleanup ${dbName}`);
   } catch (error) {
-    console.error(
-      `\n✗ Restore failed: ${error instanceof Error ? error.message : String(error)}`
-    );
+    console.error(`\n✗ Restore failed: ${error instanceof Error ? error.message : String(error)}`);
     await cleanup();
     process.exit(1);
   }
@@ -352,9 +327,7 @@ async function main() {
   try {
     await restoreBackup();
   } catch (error) {
-    console.error(
-      `✗ Error: ${error instanceof Error ? error.message : String(error)}`
-    );
+    console.error(`✗ Error: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
 }

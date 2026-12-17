@@ -1,10 +1,6 @@
 import { type Job } from "bullmq";
 
-import {
-  getPrismaClient,
-  PURGE_BATCH_SIZE,
-  type AppConfig
-} from "@lumenbazaar/shared";
+import { getPrismaClient, PURGE_BATCH_SIZE, type AppConfig } from "@lumenbazaar/shared";
 
 /**
  * Resource purge worker: deterministically purges soft-deleted resources
@@ -111,8 +107,7 @@ export async function handleResourcePurge(
           });
         }
       } catch (error) {
-        const errorMsg =
-          error instanceof Error ? error.message : JSON.stringify(error);
+        const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
         failedIds.push({ id: resource.id, error: errorMsg.slice(0, 200) });
         logger.error("resource.purge_failed", {
           resourceId: resource.id,
@@ -129,9 +124,7 @@ export async function handleResourcePurge(
       failedCount: failedIds.length,
       resources: purgedIds.slice(0, 10), // Log first 10 for debugging
       failures:
-        failedIds.length > 0
-          ? failedIds.map((f) => `${f.id}: ${f.error}`).slice(0, 5)
-          : undefined
+        failedIds.length > 0 ? failedIds.map((f) => `${f.id}: ${f.error}`).slice(0, 5) : undefined
     });
 
     // If there are more resources to purge, schedule another job
@@ -142,10 +135,7 @@ export async function handleResourcePurge(
       });
     }
   } catch (error) {
-    const errorMsg =
-      error instanceof Error
-        ? error.message
-        : "Unknown error during resource purge";
+    const errorMsg = error instanceof Error ? error.message : "Unknown error during resource purge";
 
     logger.error("resource.purge.fatal", {
       error: errorMsg.slice(0, 300),

@@ -79,7 +79,7 @@
 
 ### Documentation & Reports
 
-9. **AUDIT_REPORT_#111.md**
+9. **AUDIT*REPORT*#111.md**
    - ✅ STEP 1 findings documented
    - ✅ All 22 error codes listed
    - ✅ Error mapping analysis
@@ -87,7 +87,7 @@
    - ✅ Public vs internal classification
    - ✅ Recommendations for reusing existing tooling
 
-10. **IMPLEMENTATION_SUMMARY_#111.md**
+10. **IMPLEMENTATION*SUMMARY*#111.md**
     - ✅ Complete implementation overview
     - ✅ All files and their purposes
     - ✅ Integration points documented
@@ -97,7 +97,7 @@
     - ✅ Backward compatibility confirmed
     - ✅ Contributor guidelines
 
-11. **COPY_PASTE_COMMANDS_#111.md**
+11. **COPY*PASTE_COMMANDS*#111.md**
     - ✅ Exact git commands for commit/push
     - ✅ Validation verification steps
     - ✅ Troubleshooting guide
@@ -107,6 +107,7 @@
 ## Validation Checklist
 
 ### ✅ Completeness
+
 - [x] All 22 error codes from errors.ts are in errorCatalog.ts
 - [x] No extra codes in catalog
 - [x] All required fields present for each entry
@@ -114,11 +115,13 @@
 - [x] Retryable errors have maxRetries set
 
 ### ✅ Uniqueness
+
 - [x] No duplicate error codes
 - [x] No duplicate HTTP status → code mappings within category
 - [x] All codes are stable and never-changing
 
 ### ✅ Safety
+
 - [x] Safe user messages contain no sensitive patterns
 - [x] No IP addresses or hostnames in messages
 - [x] No credentials, tokens, or secrets mentioned
@@ -126,6 +129,7 @@
 - [x] No internal error details or stack traces
 
 ### ✅ Consistency
+
 - [x] Retryable=true only with safe_to_retry or backoff_required
 - [x] Retryable=false only with never_retry
 - [x] maxRetries only for retryable errors
@@ -133,6 +137,7 @@
 - [x] All categories are predefined (5 total)
 
 ### ✅ Generation
+
 - [x] JSON output is deterministic (alphabetically sorted)
 - [x] No timestamps in generated files
 - [x] No random data in catalog
@@ -140,6 +145,7 @@
 - [x] Generator validates before writing files
 
 ### ✅ CI Integration
+
 - [x] `pnpm check` includes error-catalog:check
 - [x] `error-catalog:check` validates catalog freshness
 - [x] Clear error messages for stale/incomplete catalogs
@@ -147,6 +153,7 @@
 - [x] No false positives
 
 ### ✅ Testing
+
 - [x] 25+ focused unit tests
 - [x] All test data is synthetic
 - [x] No real error codes modified in tests
@@ -155,6 +162,7 @@
 - [x] Safe message patterns tested
 
 ### ✅ Documentation
+
 - [x] ERROR_HANDLING.md explains retry strategies
 - [x] ERROR_HANDLING.md shows implementation examples
 - [x] error-catalog.md lists all errors with details
@@ -163,6 +171,7 @@
 - [x] Types have JSDoc comments
 
 ### ✅ Backward Compatibility
+
 - [x] No existing error codes changed
 - [x] No HTTP status mappings changed
 - [x] New exports only (no breaking changes)
@@ -170,6 +179,7 @@
 - [x] CI enhancement (builds on existing check)
 
 ### ✅ Reusability
+
 - [x] Leverages existing openapi.ts patterns
 - [x] Uses standard TypeScript and built-ins
 - [x] No heavy new dependencies added
@@ -178,43 +188,43 @@
 
 ## Error Catalog Summary
 
-| Metric | Value |
-|--------|-------|
-| Total Error Codes | 22 |
-| Public Errors | 22 |
-| Internal-Only | 0 |
+| Metric              | Value              |
+| ------------------- | ------------------ |
+| Total Error Codes   | 22                 |
+| Public Errors       | 22                 |
+| Internal-Only       | 0                  |
 | With Reconciliation | 4 (payment errors) |
-| Never Retry | 14 |
-| Safe to Retry | 1 |
-| Backoff Required | 7 |
-| Categories | 5 |
-| Test Assertions | 25+ |
-| Lines of Code | 1200+ |
+| Never Retry         | 14                 |
+| Safe to Retry       | 1                  |
+| Backoff Required    | 7                  |
+| Categories          | 5                  |
+| Test Assertions     | 25+                |
+| Lines of Code       | 1200+              |
 
 ## Error Categories Breakdown
 
-| Category | Count | Status |
-|----------|-------|--------|
-| validation | 7 | ✅ Complete |
-| authentication | 5 | ✅ Complete |
-| resource | 2 | ✅ Complete |
-| payment | 4 | ✅ Complete (with reconciliation) |
-| infrastructure | 4 | ✅ Complete |
+| Category       | Count | Status                            |
+| -------------- | ----- | --------------------------------- |
+| validation     | 7     | ✅ Complete                       |
+| authentication | 5     | ✅ Complete                       |
+| resource       | 2     | ✅ Complete                       |
+| payment        | 4     | ✅ Complete (with reconciliation) |
+| infrastructure | 4     | ✅ Complete                       |
 
 ## HTTP Status Distribution
 
-| Status | Count | Codes |
-|--------|-------|-------|
-| 400 | 7 | Validation errors |
-| 401 | 2 | Authentication failures |
-| 402 | 1 | Payment required |
-| 403 | 2 | Forbidden (auth, domain) |
-| 404 | 2 | Not found (resource, seller) |
-| 409 | 1 | Conflict (replay) |
-| 424 | 1 | Failed dependency (trustline) |
-| 429 | 1 | Rate limited |
-| 500 | 1 | Internal error |
-| 502 | 1 | Settlement failed |
+| Status | Count | Codes                         |
+| ------ | ----- | ----------------------------- |
+| 400    | 7     | Validation errors             |
+| 401    | 2     | Authentication failures       |
+| 402    | 1     | Payment required              |
+| 403    | 2     | Forbidden (auth, domain)      |
+| 404    | 2     | Not found (resource, seller)  |
+| 409    | 1     | Conflict (replay)             |
+| 424    | 1     | Failed dependency (trustline) |
+| 429    | 1     | Rate limited                  |
+| 500    | 1     | Internal error                |
+| 502    | 1     | Settlement failed             |
 
 ## Ready-for-Commit Files
 
@@ -237,8 +247,8 @@ All files are ready to be staged and committed:
 
 ## Next Steps
 
-1. **Review** the AUDIT_REPORT_#111.md and IMPLEMENTATION_SUMMARY_#111.md
-2. **Execute** the commands from COPY_PASTE_COMMANDS_#111.md in order:
+1. **Review** the AUDIT*REPORT*#111.md and IMPLEMENTATION*SUMMARY*#111.md
+2. **Execute** the commands from COPY*PASTE_COMMANDS*#111.md in order:
    - Create branch: `git checkout -b backend/add-structured-public-error-catalog`
    - Verify: `pnpm check` and `pnpm test`
    - Stage files: `git add [files]`
@@ -255,12 +265,14 @@ All files are ready to be staged and committed:
 When validating, collect this evidence for the PR:
 
 **From `pnpm check` output:**
+
 ```
 ✅ Error catalog is up to date
 ✅ All checks passed
 ```
 
 **From `pnpm test` output:**
+
 ```
 ✓ packages/shared/src/errorCatalog.test.ts (X tests)
 
@@ -269,6 +281,7 @@ Test Files  1 passed (1)
 ```
 
 **Files Changed Count:**
+
 ```
 10 files changed
 +1200 lines added
@@ -278,4 +291,4 @@ Test Files  1 passed (1)
 
 **✅ IMPLEMENTATION COMPLETE AND READY FOR COMMIT**
 
-See COPY_PASTE_COMMANDS_#111.md for exact git commands.
+See COPY*PASTE_COMMANDS*#111.md for exact git commands.

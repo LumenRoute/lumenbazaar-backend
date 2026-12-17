@@ -366,11 +366,7 @@ describe("Webhook Signature Clock-Skew Verification Matrix", () => {
       // Producer clock is 10s behind, so it sends timestamp that appears recent
       const producerTime = baseTime - 10_000;
       const producerTimestamp = timestampFromMs(producerTime);
-      const producerSignature = computeWebhookSignature(
-        TEST_SECRET,
-        producerTimestamp,
-        TEST_BODY
-      );
+      const producerSignature = computeWebhookSignature(TEST_SECRET, producerTimestamp, TEST_BODY);
 
       // Consumer clock is at baseTime (10s ahead)
       const consumerClock = baseClock;
@@ -390,11 +386,7 @@ describe("Webhook Signature Clock-Skew Verification Matrix", () => {
     it("handles consumer 10s slow (clock behind), signature still accepted", () => {
       // Producer clock is at baseTime
       const producerTimestamp = baseTimestamp;
-      const producerSignature = computeWebhookSignature(
-        TEST_SECRET,
-        producerTimestamp,
-        TEST_BODY
-      );
+      const producerSignature = computeWebhookSignature(TEST_SECRET, producerTimestamp, TEST_BODY);
 
       // Consumer clock is 10s behind, so timestamp appears more recent
       const consumerTime = baseTime - 10_000;
@@ -416,11 +408,7 @@ describe("Webhook Signature Clock-Skew Verification Matrix", () => {
       // Producer clock is 310s behind
       const producerTime = baseTime - 310_000;
       const producerTimestamp = timestampFromMs(producerTime);
-      const producerSignature = computeWebhookSignature(
-        TEST_SECRET,
-        producerTimestamp,
-        TEST_BODY
-      );
+      const producerSignature = computeWebhookSignature(TEST_SECRET, producerTimestamp, TEST_BODY);
 
       // Consumer clock is at baseTime
       const consumerClock = baseClock;
@@ -444,11 +432,7 @@ describe("Webhook Signature Clock-Skew Verification Matrix", () => {
       // Producer clock is ahead
       const producerTime = baseTime + 310_000;
       const producerTimestamp = timestampFromMs(producerTime);
-      const producerSignature = computeWebhookSignature(
-        TEST_SECRET,
-        producerTimestamp,
-        TEST_BODY
-      );
+      const producerSignature = computeWebhookSignature(TEST_SECRET, producerTimestamp, TEST_BODY);
 
       // Consumer clock is 310s behind the producer
       const consumerClock = baseClock;

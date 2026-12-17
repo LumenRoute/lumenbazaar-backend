@@ -3,11 +3,7 @@ import { type Job, type Queue } from "bullmq";
 import { redactSensitiveText, type AppConfig } from "@lumenbazaar/shared";
 
 import { type QueueName, queueNames } from "./queues.js";
-import {
-  type QuarantineJobData,
-  QuarantineReason,
-  quarantineJobDataSchema
-} from "./schemas.js";
+import { type QuarantineJobData, QuarantineReason, quarantineJobDataSchema } from "./schemas.js";
 import { type PayloadValidationError } from "./validation.js";
 
 // ============================================================================
@@ -53,8 +49,8 @@ export async function quarantineInvalidJob(
     sourceJobId,
     sourceQueue,
     sourceJobName,
-    schemaVersion: (rawPayload.schemaVersion as string | undefined),
-    schemaId: (rawPayload.schemaId as string | undefined),
+    schemaVersion: rawPayload.schemaVersion as string | undefined,
+    schemaId: rawPayload.schemaId as string | undefined,
     rawPayload,
     reason: validationError.reason,
     validationErrors: validationError.validationErrors,
@@ -69,17 +65,13 @@ export async function quarantineInvalidJob(
   const quarantineJobId = `quarantine-${sourceQueue}-${sourceJobId}-${Date.now()}`;
 
   // Add to dead-letter queue with long retention for manual investigation
-  await deadLetterQueue.add(
-    "payload-validation-quarantine",
-    validated,
-    {
-      jobId: quarantineJobId,
-      removeOnComplete: false,
-      removeOnFail: false,
-      // Keep quarantine records indefinitely for audit trail
-      attempts: 1
-    }
-  );
+  await deadLetterQueue.add("payload-validation-quarantine", validated, {
+    jobId: quarantineJobId,
+    removeOnComplete: false,
+    removeOnFail: false,
+    // Keep quarantine records indefinitely for audit trail
+    attempts: 1
+  });
 }
 
 // ============================================================================
@@ -107,9 +99,7 @@ export interface QuarantineStats {
  *
  * @param job - Quarantine job from dead-letter queue
  */
-export async function handleQuarantineJob(
-  job: Job<Record<string, unknown>>
-): Promise<void> {
+export async function handleQuarantineJob(job: Job<Record<string, unknown>>): Promise<void> {
   // Parse the quarantine data
   let quarantineData: QuarantineJobData;
 
@@ -127,7 +117,7 @@ export async function handleQuarantineJob(
   const redactedPayload = redactSensitiveText(JSON.stringify(quarantineData.rawPayload));
   await job.log(
     `Quarantined job ${quarantineData.sourceJobId} from queue ${quarantineData.sourceQueue} ` +
-    `(reason: ${quarantineData.reason}). Payload: ${redactedPayload.slice(0, 500)}`
+      `(reason: ${quarantineData.reason}). Payload: ${redactedPayload.slice(0, 500)}`
   );
 
   // Record validation errors if present
@@ -165,7 +155,8 @@ export function analyzeUnknownSchemaId(quarantine: QuarantineJobData): {
 } {
   return {
     severity: "error",
-    recommendation: `Unknown schema ID "${quarantine.schemaId}". This job cannot be processed. ` +
+    recommendation:
+      `Unknown schema ID "${quarantine.schemaId}". This job cannot be processed. ` +
       `Check if the job type definition is missing or if this is a payload from a newer API version. ` +
       `Payload must be manually reviewed and either deleted or migrated to a known schema ID.`
   };
@@ -183,7 +174,8 @@ export function analyzeUnknownSchemaVersion(quarantine: QuarantineJobData): {
 } {
   return {
     severity: "error",
-    recommendation: `Unknown schema version "${quarantine.schemaVersion}" for schema ID "${quarantine.schemaId}". ` +
+    recommendation:
+      `Unknown schema version "${quarantine.schemaVersion}" for schema ID "${quarantine.schemaId}". ` +
       `This indicates a version mismatch between the producer and consumer. ` +
       `The envelope was created by a newer version of the API than this worker supports. ` +
       `Consider updating the worker or implementing a migration handler for this version.`
@@ -207,7 +199,8 @@ export function analyzeSchemaValidationFailure(quarantine: QuarantineJobData): {
 
   return {
     severity: "error",
-    recommendation: `Schema validation failed for schema ID "${quarantine.schemaId}". ` +
+    recommendation:
+      `Schema validation failed for schema ID "${quarantine.schemaId}". ` +
       `Validation errors: ${errors}${(quarantine.validationErrors?.length ?? 0) > 3 ? "..." : ""}. ` +
       `This indicates the payload structure is incorrect or missing required fields. ` +
       `Review the schema definition and the code that enqueued this job.`
@@ -226,7 +219,8 @@ export function analyzeMalformedEnvelope(quarantine: QuarantineJobData): {
 } {
   return {
     severity: "error",
-    recommendation: `Job envelope is malformed. Expected fields (schemaVersion, schemaId, payload) are missing or have wrong types. ` +
+    recommendation:
+      `Job envelope is malformed. Expected fields (schemaVersion, schemaId, payload) are missing or have wrong types. ` +
       `This suggests the job was not created by a standard enqueue function or the queue data was corrupted. ` +
       `Check the queue backing store (Redis) for corruption and review enqueue code for bugs.`
   };
@@ -267,7 +261,8 @@ export function diagnoseQuarantine(quarantine: QuarantineJobData): {
     case QuarantineReason.MISSING_PAYLOAD:
       diagnosis = {
         severity: "error",
-        recommendation: "The payload field is missing from the job envelope. " +
+        recommendation:
+          "The payload field is missing from the job envelope. " +
           "This is a critical error in the enqueue logic."
       };
       break;

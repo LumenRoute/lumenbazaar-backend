@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { Decimal } from "@prisma/client/runtime/library";
 import type { FastifyInstance } from "fastify";
 import { buildApiApp } from "../app.js";
-import type { ReceiptService, PaymentAttemptStore, SettlementStore } from "@lumenbazaar/stellar-payments";
+import type {
+  ReceiptService,
+  PaymentAttemptStore,
+  SettlementStore
+} from "@lumenbazaar/stellar-payments";
 import {
   InMemoryPaymentAttemptStore,
   InMemorySettlementStore,

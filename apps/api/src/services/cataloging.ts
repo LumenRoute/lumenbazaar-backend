@@ -43,7 +43,10 @@ export type CatalogEventStore = {
 export class InMemoryCatalogEventStore implements CatalogEventStore {
   private readonly events = new Map<string, CatalogEvent>();
 
-  async createCatalogEvent(input: Omit<CatalogEvent, "id" | "createdAt">, tx?: Prisma.TransactionClient) {
+  async createCatalogEvent(
+    input: Omit<CatalogEvent, "id" | "createdAt">,
+    tx?: Prisma.TransactionClient
+  ) {
     const event: CatalogEvent = {
       id: `catalog_event_${randomUUID().replaceAll("-", "").slice(0, 24)}`,
       ...input,
@@ -92,7 +95,7 @@ export class CatalogService {
     }
 
     const metadata = parseDiscoveryMetadata(input);
-    
+
     // Enforce seller ownership when seller context is provided (authenticated request)
     if (sellerContext?.auditable && metadata.sellerId !== sellerContext.sellerId) {
       await this.auditLogService?.record({
@@ -107,13 +110,13 @@ export class CatalogService {
           actualSellerId: sellerContext.sellerId
         }
       });
-      throw new LumenError(
-        "FORBIDDEN",
-        "API key cannot catalog resources for another seller."
-      );
+      throw new LumenError("FORBIDDEN", "API key cannot catalog resources for another seller.");
     }
-    
-    const resource = await this.resourceService.createResource(toResourceCreateInput(metadata), sellerContext);
+
+    const resource = await this.resourceService.createResource(
+      toResourceCreateInput(metadata),
+      sellerContext
+    );
     const version = await this.resourceService.getStore().getLatestVersion(resource.id);
 
     if (version === undefined) {
@@ -122,9 +125,53 @@ export class CatalogService {
 
     // Create catalog event within transaction to ensure atomicity
     const db = (this.resourceService as any).db ?? (this.resourceService.getStore() as any).db;
-    const event = db !== undefined
-      ? await runTransactionWithRetry(db, { operation: "catalog.record_event" }, async (tx) => {
-          const evt = await this.eventStore.createCatalogEvent({
+    const event =
+      db !== undefined
+        ? await runTransactionWithRetry(db, { operation: "catalog.record_event" }, async (tx) => {
+            const evt = await this.eventStore.createCatalogEvent(
+              {
+                resourceId: resource.id,
+                sellerId: resource.sellerId,
+                type: "cataloged",
+                status: "accepted",
+                reason: null,
+                metadata: {
+                  metadataVersion: metadata.metadataVersion,
+                  resource: metadata.resource as JsonObject
+                }
+              },
+              tx
+            );
+
+            // Write outbox events for both resource indexing and catalog event (atomic)
+            await writeOutboxEvent(tx, {
+              aggregateType: "catalog",
+              aggregateId: evt.id,
+              eventType: "catalog.resource_cataloged",
+              payload: {
+                resourceId: resource.id,
+                catalogEventId: evt.id,
+                versionId: version.id,
+                sellerId: resource.sellerId,
+                type: resource.type,
+                network: resource.network
+              }
+            });
+
+            await writeOutboxEvent(tx, {
+              aggregateType: "resource",
+              aggregateId: resource.id,
+              eventType: "resource.indexed",
+              payload: {
+                resourceId: resource.id,
+                versionId: version.id,
+                sellerId: resource.sellerId
+              }
+            });
+
+            return evt;
+          })
+        : await this.eventStore.createCatalogEvent({
             resourceId: resource.id,
             sellerId: resource.sellerId,
             type: "cataloged",
@@ -134,47 +181,7 @@ export class CatalogService {
               metadataVersion: metadata.metadataVersion,
               resource: metadata.resource as JsonObject
             }
-          }, tx);
-
-          // Write outbox events for both resource indexing and catalog event (atomic)
-          await writeOutboxEvent(tx, {
-            aggregateType: "catalog",
-            aggregateId: evt.id,
-            eventType: "catalog.resource_cataloged",
-            payload: {
-              resourceId: resource.id,
-              catalogEventId: evt.id,
-              versionId: version.id,
-              sellerId: resource.sellerId,
-              type: resource.type,
-              network: resource.network
-            }
           });
-
-          await writeOutboxEvent(tx, {
-            aggregateType: "resource",
-            aggregateId: resource.id,
-            eventType: "resource.indexed",
-            payload: {
-              resourceId: resource.id,
-              versionId: version.id,
-              sellerId: resource.sellerId
-            }
-          });
-
-          return evt;
-        })
-      : await this.eventStore.createCatalogEvent({
-          resourceId: resource.id,
-          sellerId: resource.sellerId,
-          type: "cataloged",
-          status: "accepted",
-          reason: null,
-          metadata: {
-            metadataVersion: metadata.metadataVersion,
-            resource: metadata.resource as JsonObject
-          }
-        });
 
     // Note: Removed direct indexing queue call. Outbox relay worker now handles:
     // 1. Picking up catalog.resource_cataloged event

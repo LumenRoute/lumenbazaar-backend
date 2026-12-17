@@ -73,27 +73,28 @@ export class PrismaPaymentAttemptStore implements PaymentAttemptStore {
       this.db,
       { operation: "payment.claim_settlement", idempotencyKey: paymentAttemptId },
       async (tx) => {
-      const current = await tx.paymentAttempt.findUnique({
-        where: { id: paymentAttemptId }
-      });
+        const current = await tx.paymentAttempt.findUnique({
+          where: { id: paymentAttemptId }
+        });
 
-      if (current === null || current.status !== "verified") {
-        return null;
+        if (current === null || current.status !== "verified") {
+          return null;
+        }
+
+        // Atomic conditional update (guard against race conditions)
+        const updated = await tx.paymentAttempt.updateMany({
+          where: { id: paymentAttemptId, status: "verified" },
+          data: { status: "settling" }
+        });
+
+        if (updated.count === 0) {
+          return null; // Someone else claimed it first
+        }
+
+        // Return updated record
+        return tx.paymentAttempt.findUnique({ where: { id: paymentAttemptId } });
       }
-
-      // Atomic conditional update (guard against race conditions)
-      const updated = await tx.paymentAttempt.updateMany({
-        where: { id: paymentAttemptId, status: "verified" },
-        data: { status: "settling" }
-      });
-
-      if (updated.count === 0) {
-        return null; // Someone else claimed it first
-      }
-
-      // Return updated record
-      return tx.paymentAttempt.findUnique({ where: { id: paymentAttemptId } });
-    });
+    );
 
     return attempt === null ? undefined : mapPaymentAttempt(attempt);
   }
@@ -115,24 +116,25 @@ export class PrismaPaymentAttemptStore implements PaymentAttemptStore {
       this.db,
       { operation: "payment.update_attempt", idempotencyKey: paymentAttemptId },
       async (tx) => {
-      // Validate legal state transition
-      if (input.status !== undefined && !isLegalStateTransition(attempt.status, input.status)) {
-        throw new LumenError(
-          "INVALID_STATE_TRANSITION",
-          `Cannot transition from ${attempt.status} to ${input.status}`
-        );
-      }
-
-      return tx.paymentAttempt.update({
-        where: { id: paymentAttemptId },
-        data: {
-          status: input.status ?? attempt.status,
-          failureCode: input.failureCode === undefined ? attempt.failureCode : input.failureCode,
-          failureReason:
-            input.failureReason === undefined ? attempt.failureReason : input.failureReason
+        // Validate legal state transition
+        if (input.status !== undefined && !isLegalStateTransition(attempt.status, input.status)) {
+          throw new LumenError(
+            "INVALID_STATE_TRANSITION",
+            `Cannot transition from ${attempt.status} to ${input.status}`
+          );
         }
-      });
-    });
+
+        return tx.paymentAttempt.update({
+          where: { id: paymentAttemptId },
+          data: {
+            status: input.status ?? attempt.status,
+            failureCode: input.failureCode === undefined ? attempt.failureCode : input.failureCode,
+            failureReason:
+              input.failureReason === undefined ? attempt.failureReason : input.failureReason
+          }
+        });
+      }
+    );
 
     return mapPaymentAttempt(updated);
   }
@@ -185,9 +187,7 @@ function isLegalStateTransition(from: string, to: string): boolean {
 /**
  * Map Prisma record to domain PaymentAttempt type.
  */
-function mapPaymentAttempt(
-  row: Prisma.PaymentAttemptGetPayload<object>
-): PaymentAttempt {
+function mapPaymentAttempt(row: Prisma.PaymentAttemptGetPayload<object>): PaymentAttempt {
   return {
     ...row,
     amount: row.amount.toString(),

@@ -204,24 +204,24 @@ export class SearchService {
         )
       );
       const documents = new Map(documentEntries);
-      
+
       // Check freshness of the index across all documents
       const freshnessMetadatas = Array.from(documents.values()).map((doc) =>
         this.freshnessChecker.checkFreshness(doc?.completionTime ?? null, this.maxIndexAgeMs, now)
       );
-      
+
       // Determine overall freshness: if any document is unknown/rebuilding/stale, that's the status
       let overallFreshness = freshnessMetadatas[0] ?? {
         status: "unknown" as const,
         reason: "No search documents available"
       };
-      
+
       if (freshnessMetadatas.some((f) => f.status === "rebuilding")) {
         overallFreshness = { status: "rebuilding", reason: "Index is being rebuilt" };
       } else if (freshnessMetadatas.some((f) => f.status === "stale")) {
-        overallFreshness = { 
-          status: "stale", 
-          reason: "Index has exceeded maximum age threshold" 
+        overallFreshness = {
+          status: "stale",
+          reason: "Index has exceeded maximum age threshold"
         };
       } else if (freshnessMetadatas.some((f) => f.status === "unknown")) {
         overallFreshness = { status: "unknown", reason: "Some index completion times are unknown" };
@@ -229,7 +229,7 @@ export class SearchService {
         // All fresh - use first document's age
         overallFreshness = freshnessMetadatas[0]!;
       }
-      
+
       const ranked = visibleResources
         .map((resource) => {
           const document = documents.get(resource.id);

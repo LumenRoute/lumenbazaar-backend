@@ -40,11 +40,9 @@ describe("Resource Soft-Delete and Restoration", () => {
       const input = createTestResource();
       const created = await resourceStore.createResource(input);
 
-      const softDeleted = await resourceStore.softDeleteResource(
-        created.id,
-        "seller_1",
-        { expectedVersion: created.version }
-      );
+      const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
+      });
 
       expect(softDeleted.deletedAt).not.toBeNull();
       expect(softDeleted.deletedBy).toBe("seller_1");
@@ -105,11 +103,9 @@ describe("Resource Soft-Delete and Restoration", () => {
       const created = await resourceStore.createResource(input);
 
       // Soft-delete
-      const softDeleted = await resourceStore.softDeleteResource(
-        created.id,
-        "seller_1",
-        { expectedVersion: created.version }
-      );
+      const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
+      });
 
       // Restore within window
       const restored = await resourceStore.restoreResource(created.id, {
@@ -136,11 +132,9 @@ describe("Resource Soft-Delete and Restoration", () => {
       const created = await resourceStore.createResource(input);
 
       // Soft-delete, then purge
-      const softDeleted = await resourceStore.softDeleteResource(
-        created.id,
-        "seller_1",
-        { expectedVersion: created.version }
-      );
+      const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
+      });
 
       await resourceStore.purgeResource(created.id);
 
@@ -155,11 +149,9 @@ describe("Resource Soft-Delete and Restoration", () => {
       const input = createTestResource();
       const created = await resourceStore.createResource(input);
 
-      const softDeleted = await resourceStore.softDeleteResource(
-        created.id,
-        "seller_1",
-        { expectedVersion: created.version }
-      );
+      const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
+      });
 
       // Try to restore with old version
       await expect(
@@ -172,9 +164,7 @@ describe("Resource Soft-Delete and Restoration", () => {
     it("deterministically purges expired resources in batches", async () => {
       const resources = await Promise.all(
         Array.from({ length: 5 }, (_, i) =>
-          resourceStore.createResource(
-            createTestResource({ sellerId: `seller_${i}` })
-          )
+          resourceStore.createResource(createTestResource({ sellerId: `seller_${i}` }))
         )
       );
 
@@ -227,11 +217,9 @@ describe("Resource Soft-Delete and Restoration", () => {
       const created = await resourceStore.createResource(input);
 
       // Soft-delete then purge
-      const softDeleted = await resourceStore.softDeleteResource(
-        created.id,
-        "seller_1",
-        { expectedVersion: created.version }
-      );
+      const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
+      });
 
       await resourceStore.purgeResource(created.id);
 
@@ -250,11 +238,9 @@ describe("Resource Soft-Delete and Restoration", () => {
       const input = createTestResource();
       const created = await resourceStore.createResource(input);
 
-      const softDeleted = await resourceStore.softDeleteResource(
-        created.id,
-        "seller_1",
-        { expectedVersion: created.version }
-      );
+      const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
+      });
 
       // Purge twice
       await resourceStore.purgeResource(created.id);
@@ -282,11 +268,9 @@ describe("Resource Soft-Delete and Restoration", () => {
       const input = createTestResource();
       const created = await resourceStore.createResource(input);
 
-      const softDeleted = await resourceStore.softDeleteResource(
-        created.id,
-        "seller_1",
-        { expectedVersion: created.version }
-      );
+      const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
+      });
 
       // Resource still exists (soft-deleted, not deleted)
       const retrieved = await resourceStore.getResource(created.id);

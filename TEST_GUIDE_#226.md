@@ -21,11 +21,13 @@ No additional dependencies are required. The implementation uses only existing p
 **Test Count**: 28 tests
 
 **Run**:
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.test.ts
 ```
 
 **Expected Output**:
+
 ```
 ✓ settlementLedgerSequenceValidation.test.ts (28)
   ✓ Settlement Ledger Sequence Validation (28)
@@ -67,6 +69,7 @@ pnpm test -- settlementLedgerSequenceValidation.test.ts
 ```
 
 **What's Tested**:
+
 - ✓ Initial observations always accepted
 - ✓ Forward progression (ledger increases) accepted
 - ✓ Idempotent reobservations accepted
@@ -83,11 +86,13 @@ pnpm test -- settlementLedgerSequenceValidation.test.ts
 **Test Count**: 11 tests
 
 **Run**:
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.integration.test.ts
 ```
 
 **Expected Output**:
+
 ```
 ✓ settlementLedgerSequenceValidation.integration.test.ts (11)
   ✓ Settlement Ledger Sequence Validation - Integration (11)
@@ -109,6 +114,7 @@ pnpm test -- settlementLedgerSequenceValidation.integration.test.ts
 ```
 
 **What's Tested**:
+
 - ✓ Forward progression across multiple reconciliation attempts
 - ✓ Regressive sequence detection and rejection
 - ✓ Equal-ledger conflicts with multi-endpoint disagreement
@@ -120,11 +126,13 @@ pnpm test -- settlementLedgerSequenceValidation.integration.test.ts
 ### 3. Full Project Validation
 
 **Run all checks**:
+
 ```bash
 pnpm check
 ```
 
 This runs:
+
 - `pnpm prisma:generate` - Regenerate Prisma client (no changes needed)
 - `pnpm openapi:check` - Check OpenAPI specs (no changes needed)
 - `pnpm format:check` - Verify code formatting
@@ -134,6 +142,7 @@ This runs:
 - `pnpm prisma:validate` - Validate schema (no changes)
 
 **Expected Results**:
+
 ```
 ✓ All checks pass
 ✓ 39 new test cases included in test suite
@@ -150,6 +159,7 @@ This runs:
 **How to verify**:
 
 1. Run unit tests for "Regressive sequences":
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.test.ts -t "Regressive"
 ```
@@ -168,6 +178,7 @@ pnpm test -- settlementLedgerSequenceValidation.test.ts -t "Regressive"
 **How to verify**:
 
 1. Run unit tests for "Equal ledgers":
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.test.ts -t "Equal ledgers"
 ```
@@ -187,6 +198,7 @@ pnpm test -- settlementLedgerSequenceValidation.test.ts -t "Equal ledgers"
 **How to verify**:
 
 1. Run integration tests for "Equal ledger conflicts":
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.integration.test.ts -t "Equal ledger"
 ```
@@ -207,6 +219,7 @@ pnpm test -- settlementLedgerSequenceValidation.integration.test.ts -t "Equal le
 **How to verify**:
 
 1. Run all integration tests:
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.integration.test.ts
 ```
@@ -221,6 +234,7 @@ pnpm test -- settlementLedgerSequenceValidation.integration.test.ts
 **How to verify**:
 
 1. Run full check:
+
 ```bash
 pnpm check
 ```
@@ -228,45 +242,59 @@ pnpm check
 2. Verify each component:
 
    a. **pnpm prisma:generate**
+
    ```bash
    pnpm prisma:generate
    ```
+
    Expected: No schema changes, no errors
 
    b. **pnpm openapi:check**
+
    ```bash
    pnpm openapi:check
    ```
+
    Expected: No OpenAPI changes, no errors
 
    c. **pnpm format:check**
+
    ```bash
    pnpm format:check
    ```
+
    Expected: Code formatted correctly
 
    d. **pnpm lint**
+
    ```bash
    pnpm lint
    ```
+
    Expected: No linting errors in new files
 
    e. **pnpm typecheck**
+
    ```bash
    pnpm typecheck
    ```
+
    Expected: TypeScript compilation successful
 
    f. **pnpm test**
+
    ```bash
    pnpm test
    ```
+
    Expected: 39 new tests passing
 
    g. **pnpm prisma:validate**
+
    ```bash
    pnpm prisma:validate
    ```
+
    Expected: Schema valid, no errors
 
 ### AC6: Security and protocol constraints
@@ -274,19 +302,23 @@ pnpm check
 **How to verify**:
 
 1. Review test data:
+
 ```bash
 grep -r "createSettlement\|createReceipt" \
   packages/stellar-payments/src/settlementLedgerSequenceValidation*.test.ts
 ```
-   Expected: Only synthetic/test data, no real credentials
+
+Expected: Only synthetic/test data, no real credentials
 
 2. Review implementation:
+
 ```bash
 grep -r "SECRET\|PRIVATE\|TOKEN\|seed" \
   packages/stellar-payments/src/settlementLedgerSequenceValidation.ts \
   apps/worker/src/workers/settlementConfirmation.ts
 ```
-   Expected: No secrets in code
+
+Expected: No secrets in code
 
 3. Verify rejection behavior:
    - Regressive sequences → rejected and quarantined ✓
@@ -296,21 +328,25 @@ grep -r "SECRET\|PRIVATE\|TOKEN\|seed" \
 ## Running Specific Test Suites
 
 ### Run only validation logic tests
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.test.ts
 ```
 
 ### Run only integration tests
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.integration.test.ts
 ```
 
 ### Run specific test by name
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.test.ts -t "regressive"
 ```
 
 ### Run with coverage
+
 ```bash
 pnpm test -- --coverage settlementLedgerSequenceValidation.test.ts
 ```
@@ -347,21 +383,25 @@ pnpm test -- --coverage settlementLedgerSequenceValidation.test.ts
 ## Troubleshooting
 
 ### Test fails with "Cannot find module"
+
 - Ensure all files are created in correct locations
 - Run `pnpm prisma:generate` to regenerate types
 - Check import paths in test files
 
 ### TypeScript errors
+
 - Run `pnpm typecheck` to identify issues
 - Verify imports from `@lumenbazaar/shared` and `@lumenbazaar/stellar-payments`
 - Check that validation module is exported in `index.ts`
 
 ### Tests timeout
+
 - Increase timeout: `pnpm test -- --testTimeout=10000`
 - Check for infinite loops in validation logic
 - Verify test helpers complete properly
 
 ### "No tests found"
+
 - Verify file names match exactly (case-sensitive)
 - Check `.test.ts` extension is present
 - Ensure files are in `packages/stellar-payments/src/`
@@ -398,11 +438,13 @@ After all tests pass:
 After tests pass, verify documentation:
 
 1. Main documentation:
+
    ```bash
    docs/settlement-ledger-sequence-validation.md
    ```
 
 2. Quick reference:
+
    ```bash
    docs/LEDGER-SEQUENCE-QUICK-REFERENCE.md
    ```
