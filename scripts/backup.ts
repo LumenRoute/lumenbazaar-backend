@@ -40,7 +40,7 @@ interface BackupManifest {
 async function getDatabaseVersion(): Promise<string> {
   const result = spawnSync("pnpm", ["exec", "prisma", "--version"], {
     encoding: "utf-8",
-    stdio: ["pipe", "pipe", "pipe"],
+    stdio: ["pipe", "pipe", "pipe"]
   });
 
   if (result.status !== 0) {
@@ -55,7 +55,7 @@ function getEncryptionKey(): Buffer {
   if (!keyEnv) {
     throw new Error(
       "BACKUP_ENCRYPTION_KEY environment variable is required. " +
-      "Generate a key with: --generate-key"
+        "Generate a key with: --generate-key"
     );
   }
 
@@ -68,7 +68,7 @@ function getEncryptionKey(): Buffer {
   } catch (error) {
     throw new Error(
       `Invalid BACKUP_ENCRYPTION_KEY: must be base64-encoded 32-byte key. ` +
-      `${error instanceof Error ? error.message : String(error)}`
+        `${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
@@ -91,7 +91,7 @@ async function getRecordCounts(dbUrl: string): Promise<Record<string, number>> {
     "Settlement",
     "Receipt",
     "PaymentSession",
-    "CatalogEvent",
+    "CatalogEvent"
   ];
 
   const counts: Record<string, number> = {};
@@ -136,13 +136,11 @@ async function createEncryptedBackup(): Promise<void> {
     // Pipe pg_dump to cipher to file
     const dumpProcess = spawnSync("pg_dump", [databaseUrl, "--no-password"], {
       stdio: ["pipe", "pipe", "pipe"],
-      encoding: "utf-8",
+      encoding: "utf-8"
     });
 
     if (dumpProcess.status !== 0) {
-      throw new Error(
-        `pg_dump failed: ${dumpProcess.stderr || "unknown error"}`
-      );
+      throw new Error(`pg_dump failed: ${dumpProcess.stderr || "unknown error"}`);
     }
 
     const dumpData = dumpProcess.stdout;
@@ -181,7 +179,7 @@ async function createEncryptedBackup(): Promise<void> {
       checksum,
       encryptionAlgorithm: "aes-256-gcm",
       iv: iv.toString("base64"),
-      authTag: authTag.toString("base64"),
+      authTag: authTag.toString("base64")
     };
 
     await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2));
@@ -203,9 +201,7 @@ function generateEncryptionKey(): void {
   const encoded = key.toString("base64");
   console.log("Generated new AES-256 encryption key (base64):");
   console.log(encoded);
-  console.log(
-    "\nStore this key securely. Set as BACKUP_ENCRYPTION_KEY environment variable."
-  );
+  console.log("\nStore this key securely. Set as BACKUP_ENCRYPTION_KEY environment variable.");
 }
 
 async function main() {

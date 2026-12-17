@@ -52,6 +52,7 @@
    - Best practices
 
 ### Files Created (5)
+
 - `scripts/openapiBreakingChangeDetector.ts` (breaking change detector)
 - `scripts/openapiBreakingChangeDetector.test.ts` (tests)
 - `docs/api/compat-decisions.json` (decisions file template)
@@ -59,12 +60,14 @@
 - `ISSUE_2_IMPLEMENTATION_SUMMARY.md` (this file)
 
 ### Files Modified (2)
+
 - `scripts/openapi.ts` (added gate integration)
 - `.github/workflows/ci.yml` (added CI step)
 
 ## Specification Compliance
 
 ### In Scope ✓
+
 - [x] Compare generated spec vs pinned baseline
 - [x] Classify changes (BREAKING, ADDITIVE)
 - [x] Enforce CI gate (fail on unapproved breaking)
@@ -76,31 +79,37 @@
 - [x] Documentation
 
 ### Out of Scope ✗
+
 - Not included: Protocol changes
 - Not included: Unrelated refactoring
 
 ## Key Design Decisions
 
 ✓ **Baseline Location**: `docs/api/baseline/openapi.baseline.json`
-  - Rationale: Organized under version-controlled docs; easy to diff
+
+- Rationale: Organized under version-controlled docs; easy to diff
 
 ✓ **Decisions File Format**: Array of objects with changeId, apiVersion, migrationNotes
-  - Rationale: Flexible, human-readable, easy to search and filter
+
+- Rationale: Flexible, human-readable, easy to search and filter
 
 ✓ **Fail-Closed**: Unknown changes treated as BREAKING
-  - Rationale: Err on side of caution; prevent accidental breaking changes
+
+- Rationale: Err on side of caution; prevent accidental breaking changes
 
 ✓ **Change Classification**:
-  - Removed paths/operations/parameters → BREAKING
-  - New optional parameters/properties → ADDITIVE
-  - Property narrowing/tightening → BREAKING
-  - Security changes → BREAKING
+
+- Removed paths/operations/parameters → BREAKING
+- New optional parameters/properties → ADDITIVE
+- Property narrowing/tightening → BREAKING
+- Security changes → BREAKING
 
 ✓ **Approval Requirements**:
-  - Record in `compat-decisions.json` (with changeId)
-  - API version bumped
-  - Migration notes non-empty
-  - Rationale: Ensures human review + clear communication
+
+- Record in `compat-decisions.json` (with changeId)
+- API version bumped
+- Migration notes non-empty
+- Rationale: Ensures human review + clear communication
 
 ## Workflow
 
@@ -118,6 +127,7 @@
 ## Testing
 
 ### Test Coverage
+
 - ✓ Removed paths/operations/codes/properties
 - ✓ New parameters/properties
 - ✓ Required parameter changes
@@ -127,6 +137,7 @@
 - ✓ Report formatting
 
 ### Running Tests
+
 ```bash
 pnpm test -- openapiBreakingChangeDetector.test.ts
 ```
@@ -134,11 +145,13 @@ pnpm test -- openapiBreakingChangeDetector.test.ts
 ## Configuration
 
 ### Environment
+
 - No environment variables required
 - File paths determined relative to repo root
 - Version from `docs/api/openapi.json` info.version
 
 ### Customization
+
 - Baseline location: `docs/api/baseline/` (hardcoded for stability)
 - Decisions file: `docs/api/compat-decisions.json` (hardcoded)
 - Report output: `docs/api/breaking-changes-report.json` (hardcoded)
@@ -146,25 +159,31 @@ pnpm test -- openapiBreakingChangeDetector.test.ts
 ## Assumptions
 
 ✓ **Baseline Handling**: On first run (missing baseline), detector creates new baseline
-  - Allows safe initialization without breaking existing deployments
+
+- Allows safe initialization without breaking existing deployments
 
 ✓ **Version Format**: Expects semantic versioning (e.g., "0.1.0")
-  - Simple string comparison: "0.2.0" > "0.1.0"
+
+- Simple string comparison: "0.2.0" > "0.1.0"
 
 ✓ **Change Detection Scope**: Focuses on spec structure, not examples or descriptions
-  - Rationale: Descriptions can change without API compatibility impact
+
+- Rationale: Descriptions can change without API compatibility impact
 
 ✓ **Failure Mode**: Breaking changes cause CI failure (exit code 1)
-  - Report artifact still uploaded for debugging
+
+- Report artifact still uploaded for debugging
 
 ## Integration Notes
 
 ### With Existing Workflows
+
 - Works with existing `pnpm openapi:generate` flow
 - Adds minimal overhead (spec comparison is fast)
 - Backward compatible: doesn't affect generated artifacts
 
 ### With CI/CD
+
 - Runs in parallel with other checks (unless sequential requirement)
 - Artifact upload always occurs (for audit trail)
 - Failure is "loud" (blocks PR)
@@ -188,12 +207,15 @@ pnpm test -- openapiBreakingChangeDetector.test.ts
 ## Troubleshooting
 
 ### "Baseline not found"
+
 → First run; gate creates baseline automatically
 
 ### "UNKNOWN CHANGES"
+
 → Detector encountered unfamiliar change type; review and update classifier
 
 ### "Unapproved breaking changes"
+
 → Record decision in `compat-decisions.json` + bump version + regenerate
 
 See `docs/api/openapi-breaking-change-gate.md` for full troubleshooting guide

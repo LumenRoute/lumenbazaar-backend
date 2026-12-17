@@ -2,7 +2,19 @@ import { PrismaClient } from "@prisma/client";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
-import { type AppConfig } from "@lumenbazaar/shared";
+import {
+  boundedWebhookCounts,
+  countWebhookCircuitStates,
+  emptyWebhookDeliveryTelemetrySnapshot,
+  parseWebhookCircuitRecord,
+  type AppConfig,
+  type WebhookCircuitRecord,
+  type WebhookDeliveryTelemetrySnapshot,
+  webhookControlKeyPrefix,
+  webhookControlKeys,
+  webhookRejectionReasons,
+  webhookSaturationReasons
+} from "@lumenbazaar/shared";
 
 import { knownQueues, type MetricsService } from "./metrics.js";
 
@@ -32,6 +44,45 @@ export function createOperationalMetricsRefresher(
     maxRetriesPerRequest: null
   });
   const queues = knownQueues.map((name) => new Queue(name, { connection: redis }));
+
+  const readWebhookDeliveryTelemetry = async (): Promise<WebhookDeliveryTelemetrySnapshot> => {
+    const [global, telemetry, circuits, saturation, rejections] = await Promise.all([
+      redis.zcard(webhookControlKeys.globalInFlight),
+      redis.hgetall(webhookControlKeys.telemetry),
+      redis.hgetall(webhookControlKeys.circuits),
+      redis.hgetall(webhookControlKeys.saturation),
+      redis.hgetall(webhookControlKeys.rejections)
+    ]);
+    const snapshot = emptyWebhookDeliveryTelemetrySnapshot();
+    const recordedGlobal = Number(telemetry.in_flight_global);
+    snapshot.inFlightGlobal = Number.isFinite(recordedGlobal)
+      ? Math.max(0, recordedGlobal)
+      : Math.max(0, global);
+    const sellerKeys: string[] = [];
+    let cursor = "0";
+    do {
+      const [nextCursor, keys] = await redis.scan(
+        cursor,
+        "MATCH",
+        `${webhookControlKeyPrefix}:inflight:seller:*`,
+        "COUNT",
+        "100"
+      );
+      cursor = nextCursor;
+      sellerKeys.push(...keys);
+    } while (cursor !== "0");
+    const sellerCounts =
+      sellerKeys.length === 0 ? [0] : await Promise.all(sellerKeys.map((key) => redis.zcard(key)));
+    snapshot.inFlightPerSellerMax = Math.max(...sellerCounts);
+    snapshot.circuitStates = countWebhookCircuitStates(
+      Object.values(circuits)
+        .map((value) => parseWebhookCircuitRecord(value))
+        .filter((record): record is WebhookCircuitRecord => record !== undefined)
+    );
+    snapshot.saturation = boundedWebhookCounts(saturation, webhookSaturationReasons);
+    snapshot.rejections = boundedWebhookCounts(rejections, webhookRejectionReasons);
+    return snapshot;
+  };
 
   return {
     async refresh() {
@@ -75,6 +126,7 @@ export function createOperationalMetricsRefresher(
             );
           })
         );
+        metrics.setWebhookDeliveryTelemetry?.(await readWebhookDeliveryTelemetry());
         metrics.setDependencyStatus("redis", true);
       } catch {
         metrics.setDependencyStatus("redis", false);

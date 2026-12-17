@@ -16,7 +16,7 @@ A response is compressed **only** when ALL of the following are true:
 4. ✓ Response size >= minimum threshold (1 KB by default)
 5. ✓ Response size <= maximum threshold (10 MB by default)
 6. ✓ Content-Type is in allowlist
-7. ✓ Content-Type is not already compressed (image/*, audio/*, video/*, etc.)
+7. ✓ Content-Type is not already compressed (image/_, audio/_, video/\*, etc.)
 8. ✓ Path is NOT in sensitive exclusion list
 9. ✓ HTTP method is GET, POST, PATCH, or PUT (not HEAD, DELETE)
 10. ✓ Status code is 2xx-5xx (not 204, 304)
@@ -83,6 +83,7 @@ Content-Length: <compressed-size>
 ```
 
 **Important**:
+
 - `Vary: Accept-Encoding` tells caches not to serve the compressed version to clients that don't support it
 - `Content-Length` is updated to compressed size
 - `Content-Encoding` indicates the encoding used
@@ -113,6 +114,7 @@ Vary: Accept-Encoding
 ```
 
 **Decision**: Compressed because:
+
 - Size 2048 bytes (> 1 KB min, < 10 MB max)
 - Content-Type "application/json" is allowlisted
 - Path "/v1/resources" is not sensitive
@@ -135,6 +137,7 @@ Content-Length: 512
 ```
 
 **Decision**: NOT compressed because:
+
 - Path "/v1/sellers/token" is in sensitive exclusion list (BREACH protection)
 - Even though size and content-type would otherwise allow it
 
@@ -152,6 +155,7 @@ Content-Length: 24
 ```
 
 **Decision**: NOT compressed because:
+
 - Response size 24 bytes < 1 KB minimum threshold
 - Compression overhead would be larger than uncompressed
 
@@ -169,6 +173,7 @@ Content-Length: 8192
 ```
 
 **Decision**: NOT compressed because:
+
 - Content-Type "image/png" is not in allowlist
 - Binary formats are already compressed or not compressible
 
@@ -185,6 +190,7 @@ Content-Length: 2048
 ```
 
 **Decision**: NOT compressed because:
+
 - No Accept-Encoding header (client doesn't support compression)
 
 ## Performance Notes
@@ -199,11 +205,13 @@ Content-Length: 2048
 ### Bandwidth Savings
 
 Typical JSON compression ratios at level 6:
+
 - Verbose schemas: 70-80% reduction
 - Structured data: 50-70% reduction
 - Already-compact JSON: 20-40% reduction
 
 **Example**:
+
 - Uncompressed: 5 MB
 - Compressed (gzip-6): ~1-2 MB
 - Savings: 60-80%
@@ -219,6 +227,7 @@ Typical JSON compression ratios at level 6:
 ### BREACH Protection
 
 The sensitive path exclusion list protects against BREACH-like attacks:
+
 - Attacker mixes known data (paymentHash, ledger, timestamp) with secrets
 - Compression reduces size when secret matches guess
 - Attacker infers the secret from size reduction pattern
@@ -228,6 +237,7 @@ The sensitive path exclusion list protects against BREACH-like attacks:
 ### Already-Compressed Formats
 
 Never double-compress:
+
 - Content-Encoding header prevents re-compression
 - Binary formats (images, archives) are skipped
 - Already-gzipped content is skipped
@@ -235,6 +245,7 @@ Never double-compress:
 ### Cache Coherence
 
 The `Vary: Accept-Encoding` header ensures:
+
 - Compressed version not served to clients that can't decompress
 - Intermediate caches respect Accept-Encoding preferences
 - CDNs and proxies handle variants correctly
@@ -248,6 +259,7 @@ pnpm test -- compressionPolicy.test.ts
 ```
 
 Covers:
+
 - Size boundaries (minimum, maximum)
 - Content-type allowlist
 - Sensitive path patterns
@@ -269,6 +281,7 @@ pnpm load:test
 ```
 
 Includes scenarios:
+
 - Large JSON payload (compressed vs uncompressed)
 - Small payload (compare overhead)
 - Sensitive endpoint (verify no compression)
@@ -285,6 +298,7 @@ curl -H "Accept-Encoding: gzip" https://api.example.com/v1/resources \
 ```
 
 Expected:
+
 - Response has `Content-Encoding: gzip` header
 - Body is binary (gzipped)
 - gunzip decompresses correctly
@@ -305,6 +319,7 @@ export API_COMPRESSION_MAX_SIZE_BYTES=5242880  # 5 MB maximum
 ### Monitoring
 
 Track:
+
 - Compression ratio per endpoint
 - CPU usage during compression
 - Bandwidth savings

@@ -84,13 +84,9 @@ describe("PaymentStateTransitionAudit", () => {
     const audit = new PaymentStateTransitionAudit(store);
 
     // Record a sequence of valid transitions
-    const t1 = await audit.recordValidTransition(
-      "session_456",
-      "open",
-      "settling",
-      "facilitator",
-      { step: 1 }
-    );
+    const t1 = await audit.recordValidTransition("session_456", "open", "settling", "facilitator", {
+      step: 1
+    });
 
     // Wait a tiny bit to ensure different timestamp
     await new Promise((resolve) => setTimeout(resolve, 1));
@@ -263,12 +259,7 @@ describe("PaymentStateTransitionAudit", () => {
       const next = i === 0 ? "settling" : i === 1 ? "settled" : "settling";
 
       if (VALID_STATE_TRANSITIONS.has(`${prior}:${next}`)) {
-        const transition = await audit.recordValidTransition(
-          `session_${i}`,
-          prior,
-          next,
-          actor
-        );
+        const transition = await audit.recordValidTransition(`session_${i}`, prior, next, actor);
         expect(transition.actorCategory).toBe(actor);
       }
     }

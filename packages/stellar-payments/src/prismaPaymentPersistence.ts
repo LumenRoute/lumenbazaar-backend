@@ -149,7 +149,10 @@ export class PrismaReceiptStore implements ReceiptStore {
     });
     if (existing !== null) {
       if (existing.status === "finalized") {
-        throw new LumenError("REPLAY_DETECTED", "Finalized receipt evidence cannot be overwritten.");
+        throw new LumenError(
+          "REPLAY_DETECTED",
+          "Finalized receipt evidence cannot be overwritten."
+        );
       }
       throw new LumenError("REPLAY_DETECTED", "Payment evidence already exists.");
     }
@@ -209,68 +212,72 @@ export class PrismaPaymentStatePersistence implements PaymentStatePersistence {
         this.client,
         { operation: "payment.record_confirmed", idempotencyKey: input.attempt.idempotencyKey },
         async (tx) => {
-        const settlement = mapSettlement(
-          await tx.settlement.create({
-            data: settlementData({
-              ...input.settlement,
-              correlationId: input.attempt.correlationId
+          const settlement = mapSettlement(
+            await tx.settlement.create({
+              data: settlementData({
+                ...input.settlement,
+                correlationId: input.attempt.correlationId
+              })
             })
-          })
-        );
-        const transition = await tx.paymentAttempt.updateMany({
-          where: { id: input.attempt.id, status: "settling" },
-          data: { status: "confirmed", failureCode: null, failureReason: null }
-        });
-        if (transition.count !== 1) {
-          throw new LumenError("REPLAY_DETECTED", "Payment state transition was already claimed.");
-        }
-        const attempt = mapPaymentAttempt(
-          await tx.paymentAttempt.findUniqueOrThrow({ where: { id: input.attempt.id } })
-        );
-        const receipt = mapReceipt(
-          await tx.receipt.create({
-            data: receiptData({
-              correlationId: attempt.correlationId,
-              paymentAttemptId: attempt.id,
-              resourceId: attempt.resourceId,
-              sellerId: attempt.sellerId,
-              transactionHash: settlement.transactionHash,
-              ledger: settlement.ledger,
-              network: attempt.network,
-              amount: attempt.amount,
-              assetCode: attempt.assetCode,
-              assetIssuer: attempt.assetIssuer,
-              status: "finalized",
-              settledAt: settlement.settledAt,
-              failureCode: null,
-              failureReason: null,
-              evidenceHash: receiptEvidenceHash(attempt, settlement)
-            })
-          })
-        );
-
-        // Write outbox event for receipt finalization (transactional)
-        // This replaces the notifyReceiptStatusChange call that was outside the transaction
-        await writeOutboxEvent(tx, {
-          aggregateType: "receipt",
-          aggregateId: receipt.id,
-          eventType: "receipt.status_changed",
-          payload: {
-            receiptId: receipt.id,
-            paymentAttemptId: receipt.paymentAttemptId,
-            sellerId: receipt.sellerId,
-            status: receipt.status,
-            transactionHash: receipt.transactionHash,
-            ledger: receipt.ledger,
-            amount: receipt.amount,
-            assetCode: receipt.assetCode,
-            assetIssuer: receipt.assetIssuer,
-            settledAt: receipt.settledAt
+          );
+          const transition = await tx.paymentAttempt.updateMany({
+            where: { id: input.attempt.id, status: "settling" },
+            data: { status: "confirmed", failureCode: null, failureReason: null }
+          });
+          if (transition.count !== 1) {
+            throw new LumenError(
+              "REPLAY_DETECTED",
+              "Payment state transition was already claimed."
+            );
           }
-        });
+          const attempt = mapPaymentAttempt(
+            await tx.paymentAttempt.findUniqueOrThrow({ where: { id: input.attempt.id } })
+          );
+          const receipt = mapReceipt(
+            await tx.receipt.create({
+              data: receiptData({
+                correlationId: attempt.correlationId,
+                paymentAttemptId: attempt.id,
+                resourceId: attempt.resourceId,
+                sellerId: attempt.sellerId,
+                transactionHash: settlement.transactionHash,
+                ledger: settlement.ledger,
+                network: attempt.network,
+                amount: attempt.amount,
+                assetCode: attempt.assetCode,
+                assetIssuer: attempt.assetIssuer,
+                status: "finalized",
+                settledAt: settlement.settledAt,
+                failureCode: null,
+                failureReason: null,
+                evidenceHash: receiptEvidenceHash(attempt, settlement)
+              })
+            })
+          );
 
-        return { attempt, settlement, receipt };
-      });
+          // Write outbox event for receipt finalization (transactional)
+          // This replaces the notifyReceiptStatusChange call that was outside the transaction
+          await writeOutboxEvent(tx, {
+            aggregateType: "receipt",
+            aggregateId: receipt.id,
+            eventType: "receipt.status_changed",
+            payload: {
+              receiptId: receipt.id,
+              paymentAttemptId: receipt.paymentAttemptId,
+              sellerId: receipt.sellerId,
+              status: receipt.status,
+              transactionHash: receipt.transactionHash,
+              ledger: receipt.ledger,
+              amount: receipt.amount,
+              assetCode: receipt.assetCode,
+              assetIssuer: receipt.assetIssuer,
+              settledAt: receipt.settledAt
+            }
+          });
+
+          return { attempt, settlement, receipt };
+        }
+      );
       // Note: notifyReceiptStatusChange has been moved to outbox relay
       // The event is now delivered asynchronously by the outbox relay worker
       return result;
@@ -285,47 +292,51 @@ export class PrismaPaymentStatePersistence implements PaymentStatePersistence {
         this.client,
         { operation: "payment.record_failed", idempotencyKey: input.attempt.idempotencyKey },
         async (tx) => {
-        const settlement = mapSettlement(
-          await tx.settlement.create({
-            data: settlementData({
-              ...input.settlement,
-              correlationId: input.attempt.correlationId
+          const settlement = mapSettlement(
+            await tx.settlement.create({
+              data: settlementData({
+                ...input.settlement,
+                correlationId: input.attempt.correlationId
+              })
             })
-          })
-        );
-        const transition = await tx.paymentAttempt.updateMany({
-          where: { id: input.attempt.id, status: "settling" },
-          data: {
-            status: input.settlement.status,
-            failureCode: input.failureCode,
-            failureReason: input.failureReason
-          }
-        });
-        if (transition.count !== 1) {
-          throw new LumenError("REPLAY_DETECTED", "Payment state transition was already claimed.");
-        }
-        const attempt = mapPaymentAttempt(
-          await tx.paymentAttempt.findUniqueOrThrow({ where: { id: input.attempt.id } })
-        );
-
-        // Write outbox event for settlement reconciliation if needed
-        if (settlement.reconciliationState === "pending") {
-          await writeOutboxEvent(tx, {
-            aggregateType: "settlement",
-            aggregateId: settlement.id,
-            eventType: "settlement.reconciliation_enqueued",
-            payload: {
-              settlementId: settlement.id,
-              paymentAttemptId: settlement.paymentAttemptId,
-              transactionHash: settlement.transactionHash,
-              network: settlement.network,
-              correlationId: settlement.correlationId
+          );
+          const transition = await tx.paymentAttempt.updateMany({
+            where: { id: input.attempt.id, status: "settling" },
+            data: {
+              status: input.settlement.status,
+              failureCode: input.failureCode,
+              failureReason: input.failureReason
             }
           });
-        }
+          if (transition.count !== 1) {
+            throw new LumenError(
+              "REPLAY_DETECTED",
+              "Payment state transition was already claimed."
+            );
+          }
+          const attempt = mapPaymentAttempt(
+            await tx.paymentAttempt.findUniqueOrThrow({ where: { id: input.attempt.id } })
+          );
 
-        return { attempt, settlement };
-      });
+          // Write outbox event for settlement reconciliation if needed
+          if (settlement.reconciliationState === "pending") {
+            await writeOutboxEvent(tx, {
+              aggregateType: "settlement",
+              aggregateId: settlement.id,
+              eventType: "settlement.reconciliation_enqueued",
+              payload: {
+                settlementId: settlement.id,
+                paymentAttemptId: settlement.paymentAttemptId,
+                transactionHash: settlement.transactionHash,
+                network: settlement.network,
+                correlationId: settlement.correlationId
+              }
+            });
+          }
+
+          return { attempt, settlement };
+        }
+      );
     } catch (error) {
       throwReplayOr(error);
     }

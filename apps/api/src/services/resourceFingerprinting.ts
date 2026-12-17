@@ -51,9 +51,11 @@ export type ResourceFingerprintService = {
   /**
    * List pending duplicate flags for moderation review.
    */
-  listPendingDuplicateFlags: (
-    filters?: { sellerId?: string; limit?: number; offset?: number }
-  ) => Promise<Array<{ id: string; resourceId: string; collidingResourceIds: string[] }>>;
+  listPendingDuplicateFlags: (filters?: {
+    sellerId?: string;
+    limit?: number;
+    offset?: number;
+  }) => Promise<Array<{ id: string; resourceId: string; collidingResourceIds: string[] }>>;
 
   /**
    * Update a duplicate flag status (reviewed, dismissed, or resolved).
@@ -177,9 +179,11 @@ export class PrismaResourceFingerprintService implements ResourceFingerprintServ
     return flagId;
   }
 
-  async listPendingDuplicateFlags(
-    filters?: { sellerId?: string; limit?: number; offset?: number }
-  ): Promise<Array<{ id: string; resourceId: string; collidingResourceIds: string[] }>> {
+  async listPendingDuplicateFlags(filters?: {
+    sellerId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<Array<{ id: string; resourceId: string; collidingResourceIds: string[] }>> {
     const limit = filters?.limit ?? 100;
     const offset = filters?.offset ?? 0;
 

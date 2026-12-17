@@ -219,7 +219,8 @@ async function scanCatalogBatch(
   queues: NonNullable<SearchDriftDependencies["repairQueues"]>,
   dependencies: SearchDriftDependencies,
   state: ScanState
-): Promise<{ rows: number; lastCursor?: string }> {
+): Promise<{ rows: number; lastCursor: string | undefined }> {
+  const resolveSellerStatus = dependencies.resolveSellerStatus;
   const rows = (await db.resource.findMany({
     where: {
       createdAt: { lte: state.snapshotAt },
@@ -309,7 +310,7 @@ async function scanIndexBatch(
   db: PrismaClient,
   queues: NonNullable<SearchDriftDependencies["repairQueues"]>,
   state: ScanState
-): Promise<{ rows: number; lastCursor?: string }> {
+): Promise<{ rows: number; lastCursor: string | undefined }> {
   const rows = (await db.searchDocument.findMany({
     where: {
       createdAt: { lte: state.snapshotAt },
@@ -426,13 +427,14 @@ function recordDrift(state: ScanState, kind: SearchDriftKind, since: Date): void
 
 function nextState(
   state: ScanState,
-  batch: { rows: number; lastCursor?: string }
+  batch: { rows: number; lastCursor: string | undefined }
 ): ScanState | null {
   if (batch.rows >= state.batchSize && batch.lastCursor !== undefined) {
     return { ...state, cursor: batch.lastCursor };
   }
   if (state.phase === "catalog") {
-    return { ...state, phase: "index", cursor: undefined };
+    const { cursor: _cursor, ...rest } = state;
+    return { ...rest, phase: "index" };
   }
   return null;
 }

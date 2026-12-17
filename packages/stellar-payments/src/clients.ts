@@ -108,8 +108,8 @@ export async function probeRpcEndpoint(rpcUrl: string, timeoutMs = 2_000): Promi
   if (!response.ok) {
     throw new Error(`Stellar RPC returned HTTP ${response.status}.`);
   }
-  const payload = await response.json() as unknown;
-  
+  const payload = (await response.json()) as unknown;
+
   // Validate response size and schema before processing
   validateResponseSize(payload);
   validateGetLatestLedgerResponse(payload);
@@ -132,7 +132,6 @@ export async function probeHorizonEndpoint(horizonUrl: string, timeoutMs = 2_000
     throw new Error(`Horizon returned HTTP ${response.status}.`);
   }
 }
-
 
 import {
   getCircuitSnapshot,

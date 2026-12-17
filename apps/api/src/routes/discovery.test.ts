@@ -43,7 +43,7 @@ describe("Discovery Route - Link Headers", () => {
 
     // Get first page with limit=1
     const result = await discoveryService.browse({ limit: 1 });
-    
+
     expect(result.resources).toHaveLength(1);
     expect(result.nextCursor).not.toBeNull();
     expect(result.previousCursor).toBeNull();
@@ -79,7 +79,7 @@ describe("Discovery Route - Link Headers", () => {
     });
 
     const result = await discoveryService.browse({});
-    
+
     expect(result.previousCursor).toBeNull();
     expect(result.nextCursor).toBeNull();
   });
@@ -114,7 +114,7 @@ describe("Discovery Route - Link Headers", () => {
     });
 
     const result = await discoveryService.browse({});
-    
+
     expect(result.nextCursor).toBeNull();
   });
 

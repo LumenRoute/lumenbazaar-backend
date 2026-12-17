@@ -45,8 +45,10 @@ export function inferSchemaIdFromV0Payload(data: Record<string, unknown>): Schem
   if (
     typeof data.paymentAttemptId === "string" &&
     typeof data.network === "string" &&
-    (typeof data.correlationId === "string" || typeof data.settlementId === "string" ||
-      typeof data.transactionHash === "string" || data.correlationId === undefined)
+    (typeof data.correlationId === "string" ||
+      typeof data.settlementId === "string" ||
+      typeof data.transactionHash === "string" ||
+      data.correlationId === undefined)
   ) {
     return schemaIds.settlementConfirmation;
   }
@@ -109,17 +111,14 @@ export function inferSchemaIdFromV0Payload(data: Record<string, unknown>): Schem
 
   // Outbox relay: empty or only has traceparent
   if (
-    (Object.keys(data).length === 0 ||
-      (Object.keys(data).length === 1 && typeof data.traceparent === "string"))
+    Object.keys(data).length === 0 ||
+    (Object.keys(data).length === 1 && typeof data.traceparent === "string")
   ) {
     return schemaIds.outboxRelay;
   }
 
   // Outbox cleanup: has retentionDays or is empty
-  if (
-    typeof data.retentionDays === "number" ||
-    data.retentionDays === undefined
-  ) {
+  if (typeof data.retentionDays === "number" || data.retentionDays === undefined) {
     // Could be outboxCleanup, but be conservative
     if (
       (Object.keys(data).length === 0 ||

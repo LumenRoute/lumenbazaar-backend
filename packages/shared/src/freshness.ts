@@ -26,11 +26,7 @@ export interface SearchFreshnessChecker {
    * @param now - Current server time (defaults to Date.now())
    * @returns Freshness metadata with status and age information
    */
-  checkFreshness(
-    completionTime: string | null,
-    maxAgeMs: number,
-    now?: Date
-  ): FreshnessMetadata;
+  checkFreshness(completionTime: string | null, maxAgeMs: number, now?: Date): FreshnessMetadata;
 }
 
 export class DefaultSearchFreshnessChecker implements SearchFreshnessChecker {

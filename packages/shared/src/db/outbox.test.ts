@@ -386,7 +386,14 @@ describe_("Outbox pattern", () => {
       const eventType = "settlement.confirmed";
 
       await client.$transaction(async (tx) => {
-        await recordProcessedOutboxEvent(tx as any, outboxEventId, consumerId, aggregateType, aggregateId, eventType);
+        await recordProcessedOutboxEvent(
+          tx as any,
+          outboxEventId,
+          consumerId,
+          aggregateType,
+          aggregateId,
+          eventType
+        );
       });
 
       const record = await client.processedOutboxEvent.findUnique({
@@ -690,7 +697,14 @@ describe_("Outbox pattern", () => {
 
       // Record as processed
       await client.$transaction(async (tx) => {
-        await recordProcessedOutboxEvent(tx as any, outboxEventId, consumerId, "settlement", "agg_redelivery", "settlement.confirmed");
+        await recordProcessedOutboxEvent(
+          tx as any,
+          outboxEventId,
+          consumerId,
+          "settlement",
+          "agg_redelivery",
+          "settlement.confirmed"
+        );
       });
 
       // Crash before marking delivered, event goes back to pending

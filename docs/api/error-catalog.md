@@ -18,11 +18,11 @@ Structured error definitions for SDK and API consumers. This is the single sourc
 
 ## Retry Strategy
 
-| Guidance | Meaning |
-|----------|---------|
-| `safe_to_retry` | Safe to retry immediately or with brief delay |
+| Guidance           | Meaning                                        |
+| ------------------ | ---------------------------------------------- |
+| `safe_to_retry`    | Safe to retry immediately or with brief delay  |
 | `backoff_required` | Use exponential backoff (e.g., 1s, 2s, 4s, 8s) |
-| `never_retry` | Terminal state; do not retry |
+| `never_retry`      | Terminal state; do not retry                   |
 
 ## Error Codes
 
@@ -35,6 +35,7 @@ Structured error definitions for SDK and API consumers. This is the single sourc
 **Retryable**: No
 
 **Safe User Message**:
+
 > The payment amount does not match the required amount. Please try again with the correct amount.
 
 **Description**:
@@ -51,6 +52,7 @@ The transaction amount differs from the requirement. Payments use atomic units; 
 **Retryable**: No
 
 **Safe User Message**:
+
 > The payment asset does not match the required asset. Please try again with the correct asset.
 
 **Description**:
@@ -67,6 +69,7 @@ The asset in the transaction differs from the requirement. Verify the exact asse
 **Retryable**: No
 
 **Safe User Message**:
+
 > Your authentication has expired. Please re-authenticate and try again.
 
 **Description**:
@@ -83,6 +86,7 @@ A time-limited authentication credential (token, API key, or grant) has expired 
 **Retryable**: No
 
 **Safe User Message**:
+
 > The catalog metadata is invalid. Please check your submission and try again.
 
 **Description**:
@@ -99,6 +103,7 @@ Catalog metadata validation failed against the expected schema. Details in the e
 **Retryable**: No
 
 **Safe User Message**:
+
 > You do not have permission to perform this action.
 
 **Description**:
@@ -115,6 +120,7 @@ The request is authenticated but does not have required authorization. Verify th
 **Retryable**: Yes — backoff_required (max 3 retries)
 
 **Safe User Message**:
+
 > An unexpected error occurred. Please try again later.
 
 **Description**:
@@ -134,6 +140,7 @@ An unexpected server error occurred. This is not a client error. Retry after a s
 **Retryable**: No
 
 **Safe User Message**:
+
 > The payment request format is invalid. Please check your request and try again.
 
 **Description**:
@@ -150,6 +157,7 @@ The payment payload does not conform to the x402 specification. Payloads must be
 **Retryable**: No
 
 **Safe User Message**:
+
 > Payment signature is invalid. Please sign the payment request and try again.
 
 **Description**:
@@ -166,6 +174,7 @@ The transaction signature does not match the transaction content or the expected
 **Retryable**: Yes — safe_to_retry (max 3 retries)
 
 **Safe User Message**:
+
 > Payment required to access this resource. Please submit the required payment and try again.
 
 **Description**:
@@ -185,6 +194,7 @@ Payment is required to access this resource. Check the payment requirements in t
 **Retryable**: Yes — backoff_required (max 3 retries)
 
 **Safe User Message**:
+
 > Too many requests. Please wait before trying again. See the response headers for the reset time.
 
 **Description**:
@@ -201,6 +211,7 @@ API rate limit has been exceeded. Response includes retry-after information. Cli
 **Retryable**: No
 
 **Safe User Message**:
+
 > The payment recipient does not match the required recipient.
 
 **Description**:
@@ -217,6 +228,7 @@ The recipient address in the transaction does not match the requirement. Verify 
 **Retryable**: No
 
 **Safe User Message**:
+
 > This payment has already been processed. Check your transaction history for confirmation, or submit a new payment.
 
 **Description**:
@@ -236,6 +248,7 @@ The payment has already been processed (unique constraint on paymentHash detecte
 **Retryable**: No
 
 **Safe User Message**:
+
 > The requested resource was not found. Please verify the resource ID.
 
 **Description**:
@@ -252,6 +265,7 @@ The resource ID does not match any existing resource. The resource may have been
 **Retryable**: No
 
 **Safe User Message**:
+
 > The resource route template is invalid.
 
 **Description**:
@@ -268,6 +282,7 @@ The route template does not follow valid syntax. Route templates use parameter p
 **Retryable**: Yes — backoff_required (max 3 retries)
 
 **Safe User Message**:
+
 > The seller's domain has not been verified. Please try again later.
 
 **Description**:
@@ -287,6 +302,7 @@ The seller's domain claim has not been verified. The seller must complete domain
 **Retryable**: No
 
 **Safe User Message**:
+
 > The requested seller was not found.
 
 **Description**:
@@ -303,6 +319,7 @@ The seller ID does not match any existing seller profile. The seller may have be
 **Retryable**: Yes — backoff_required (max 3 retries)
 
 **Safe User Message**:
+
 > Payment settlement is temporarily unavailable. Please try again in a few moments.
 
 **Description**:
@@ -322,6 +339,7 @@ Settlement could not complete due to a temporary infrastructure issue (e.g., Hor
 **Retryable**: Yes — backoff_required (max 1 retries)
 
 **Safe User Message**:
+
 > The payment cannot be delivered because the recipient has not configured support for this asset. Please contact the recipient to enable the asset.
 
 **Description**:
@@ -341,6 +359,7 @@ The recipient account does not have a trustline for the payment asset. The recip
 **Retryable**: No
 
 **Safe User Message**:
+
 > Authentication failed. Please provide valid credentials and try again.
 
 **Description**:
@@ -357,6 +376,7 @@ Request did not include valid authentication credentials or the credentials are 
 **Retryable**: No
 
 **Safe User Message**:
+
 > This resource does not support the requested asset.
 
 **Description**:
@@ -373,6 +393,7 @@ The requested asset is not supported by this resource or service. Each resource 
 **Retryable**: No
 
 **Safe User Message**:
+
 > This resource is not available on the requested network.
 
 **Description**:
@@ -389,6 +410,7 @@ The requested network is not supported by this service or resource. Consumers mu
 **Retryable**: No
 
 **Safe User Message**:
+
 > Your request is invalid. Please check the required fields and try again.
 
 **Description**:
@@ -414,6 +436,7 @@ Generic validation error indicating the request does not conform to the API sche
 ## CI Guard
 
 The `pnpm check` command includes validation that:
+
 - All error codes are documented
 - No error codes are missing required fields
 - All codes are unique

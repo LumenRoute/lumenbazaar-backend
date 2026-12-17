@@ -62,11 +62,7 @@ export class SettlementEventEmitter {
     }
   ): Promise<void> {
     try {
-      await this.webhookEventService.emitSettlementEvent(
-        sellerId,
-        "settlement.failed",
-        settlement
-      );
+      await this.webhookEventService.emitSettlementEvent(sellerId, "settlement.failed", settlement);
     } catch (error) {
       // Don't throw - webhook emission should never block settlement
       console.error("Failed to emit settlement.failed event:", error);

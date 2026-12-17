@@ -20,17 +20,12 @@ describe("Error Catalog", () => {
       const catalogCodes = Object.keys(errorCatalog);
       const missingCodes = errorCodes.filter((code) => !catalogCodes.includes(code));
 
-      expect(missingCodes).toEqual(
-        [],
-        `Missing catalog entries for: ${missingCodes.join(", ")}`
-      );
+      expect(missingCodes).toEqual([], `Missing catalog entries for: ${missingCodes.join(", ")}`);
     });
 
     it("should not contain undocumented codes", () => {
       const catalogCodes = Object.keys(errorCatalog);
-      const extraCodes = catalogCodes.filter(
-        (code) => !errorCodes.includes(code as any)
-      );
+      const extraCodes = catalogCodes.filter((code) => !errorCodes.includes(code as any));
 
       expect(extraCodes).toEqual(
         [],
@@ -183,9 +178,7 @@ describe("Error Catalog", () => {
 
   describe("HTTP Status Codes", () => {
     it("should use valid HTTP status codes", () => {
-      const validStatusCodes = new Set([
-        400, 401, 402, 403, 404, 409, 424, 429, 500, 502, 503
-      ]);
+      const validStatusCodes = new Set([400, 401, 402, 403, 404, 409, 424, 429, 500, 502, 503]);
 
       for (const entry of Object.values(errorCatalog)) {
         expect(validStatusCodes).toContain(entry.httpStatus);

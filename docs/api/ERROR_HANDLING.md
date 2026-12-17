@@ -29,18 +29,18 @@ All error responses follow this format:
 
 ## HTTP Status Codes
 
-| Status | Meaning | Retry? |
-|--------|---------|--------|
-| 400 | Client error (validation, format, etc.) | No |
-| 401 | Authentication failed or missing | No |
-| 402 | Payment required | Yes |
-| 403 | Forbidden (no permission) | No |
-| 404 | Resource not found | No |
-| 409 | Conflict (e.g., replay detected) | No |
-| 424 | Failed Dependency (e.g., trustline required) | Yes |
-| 429 | Rate limited | Yes (with backoff) |
-| 500 | Internal server error | Yes (with backoff) |
-| 502 | Bad Gateway (infrastructure issue) | Yes (with backoff) |
+| Status | Meaning                                      | Retry?             |
+| ------ | -------------------------------------------- | ------------------ |
+| 400    | Client error (validation, format, etc.)      | No                 |
+| 401    | Authentication failed or missing             | No                 |
+| 402    | Payment required                             | Yes                |
+| 403    | Forbidden (no permission)                    | No                 |
+| 404    | Resource not found                           | No                 |
+| 409    | Conflict (e.g., replay detected)             | No                 |
+| 424    | Failed Dependency (e.g., trustline required) | Yes                |
+| 429    | Rate limited                                 | Yes (with backoff) |
+| 500    | Internal server error                        | Yes (with backoff) |
+| 502    | Bad Gateway (infrastructure issue)           | Yes (with backoff) |
 
 ## Retry Strategy
 
@@ -62,10 +62,7 @@ All error responses follow this format:
 ### Implementation Example
 
 ```typescript
-async function withRetry<T>(
-  fn: () => Promise<T>,
-  maxRetries: number = 3
-): Promise<T> {
+async function withRetry<T>(fn: () => Promise<T>, maxRetries: number = 3): Promise<T> {
   let attempt = 0;
   let lastError: Error | undefined;
 
@@ -82,14 +79,9 @@ async function withRetry<T>(
         throw error; // Don't retry non-retryable errors
       }
 
-      if (
-        catalogEntry.retryGuidance === "backoff_required" ||
-        error.statusCode === 429
-      ) {
+      if (catalogEntry.retryGuidance === "backoff_required" || error.statusCode === 429) {
         const delay = Math.pow(2, attempt) * 1000;
-        const retryAfter =
-          error.details?.["retry-after"] ||
-          error.headers?.["retry-after"];
+        const retryAfter = error.details?.["retry-after"] || error.headers?.["retry-after"];
         const waitMs = retryAfter ? parseInt(retryAfter) * 1000 : delay;
 
         await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -149,6 +141,7 @@ Never display the raw error message or details to end users; always use the safe
 ```
 
 **Headers**:
+
 - `Retry-After`: Seconds to wait before retrying
 - `x-ratelimit-reset`: ISO 8601 timestamp of reset
 - `x-ratelimit-remaining`: Requests left in window

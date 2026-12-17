@@ -46,9 +46,7 @@ export type PaymentStateTransitionAuditDatabaseClient = {
 export class PrismaPaymentStateTransitionAuditStore implements StateTransitionAuditStore {
   constructor(private readonly db: PaymentStateTransitionAuditDatabaseClient) {}
 
-  async recordTransition(
-    input: Omit<StateTransitionRecord, "id">
-  ): Promise<StateTransitionRecord> {
+  async recordTransition(input: Omit<StateTransitionRecord, "id">): Promise<StateTransitionRecord> {
     try {
       const record = await this.db.paymentStateTransitionAudit.create({
         data: {
@@ -78,7 +76,8 @@ export class PrismaPaymentStateTransitionAuditStore implements StateTransitionAu
         "code" in error &&
         error.code === "P2002" &&
         "meta" in error &&
-        (error.meta as Record<string, unknown>)?.target === "PaymentStateTransitionAudit_sessionId_priorStatus_nextStatus_timestamp_key"
+        (error.meta as Record<string, unknown>)?.target ===
+          "PaymentStateTransitionAudit_sessionId_priorStatus_nextStatus_timestamp_key"
       ) {
         throw new LumenError(
           "REPLAY_DETECTED",

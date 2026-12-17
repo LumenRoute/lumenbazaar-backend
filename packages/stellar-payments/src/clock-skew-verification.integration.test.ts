@@ -16,11 +16,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-  createFakeClock,
-  createClockWithSkew,
-  type Clock
-} from "@lumenbazaar/testkit";
+import { createFakeClock, createClockWithSkew, type Clock } from "@lumenbazaar/testkit";
 import {
   verifyWebhookSignature,
   computeWebhookSignature,
@@ -372,14 +368,7 @@ describe("Clock-Skew Verification Test Matrix", () => {
 
       // Use injected clock
       const clock = createFakeClock(baseTime);
-      const result = verifyWebhookSignature(
-        testSecret,
-        timestamp,
-        testBody,
-        signature,
-        300,
-        clock
-      );
+      const result = verifyWebhookSignature(testSecret, timestamp, testBody, signature, 300, clock);
 
       expect(result.valid).toBe(true);
     });
@@ -510,25 +499,27 @@ describe("Clock-Skew Verification Test Matrix", () => {
       }
     ];
 
-    testCases.forEach(({ name, clockOffsetMs, windowSeconds, expectedValid, expectedErrorType }) => {
-      it(`handles: ${name}`, () => {
-        const signature = computeWebhookSignature(testSecret, baseTimestamp, testBody);
-        const verifierClock = createFakeClock(baseTime + clockOffsetMs);
+    testCases.forEach(
+      ({ name, clockOffsetMs, windowSeconds, expectedValid, expectedErrorType }) => {
+        it(`handles: ${name}`, () => {
+          const signature = computeWebhookSignature(testSecret, baseTimestamp, testBody);
+          const verifierClock = createFakeClock(baseTime + clockOffsetMs);
 
-        const result = verifyWebhookSignature(
-          testSecret,
-          baseTimestamp,
-          testBody,
-          signature,
-          windowSeconds,
-          verifierClock
-        );
+          const result = verifyWebhookSignature(
+            testSecret,
+            baseTimestamp,
+            testBody,
+            signature,
+            windowSeconds,
+            verifierClock
+          );
 
-        expect(result.valid).toBe(expectedValid);
-        if (!expectedValid && expectedErrorType) {
-          expect(result.errorType).toBe(expectedErrorType);
-        }
-      });
-    });
+          expect(result.valid).toBe(expectedValid);
+          if (!expectedValid && expectedErrorType) {
+            expect(result.errorType).toBe(expectedErrorType);
+          }
+        });
+      }
+    );
   });
 });

@@ -33,18 +33,21 @@
    - Transactional transitions prevent race conditions
 
 ### Files Created (3)
+
 - `packages/stellar-payments/src/prismaPaymentAttemptStore.ts` (Prisma store)
 - `packages/stellar-payments/src/prismaPaymentAttemptStore.test.ts` (tests)
 - `prisma/migrations/persist_payment_attempts/migration.sql` (migration)
 - `ISSUE_3_IMPLEMENTATION_SUMMARY.md` (this file)
 
 ### Files Modified (0)
+
 - PaymentAttempt schema already complete in schema.prisma
 - In-memory store remains unchanged for testing
 
 ## Specification Compliance
 
 ### In Scope ✓
+
 - [x] Prisma-backed attempt storage
 - [x] Unique paymentHash constraint (atomic)
 - [x] Transactional state changes
@@ -56,40 +59,47 @@
 - [x] Documentation
 
 ### Out of Scope ✗
+
 - Not included: Settlement/receipt store migration
 - Not included: Protocol changes
 
 ## Key Design Decisions
 
 ✓ **Unique Constraint**: paymentHash UNIQUE in database
-  - Atomic duplicate detection at DB level
-  - Prevents check-then-insert race conditions
-  - Exception handling maps P2002 to REPLAY_DETECTED
+
+- Atomic duplicate detection at DB level
+- Prevents check-then-insert race conditions
+- Exception handling maps P2002 to REPLAY_DETECTED
 
 ✓ **Transactional State Machine**:
-  - Verified → settling → submitted → confirmed → settled
-  - Guards prevent illegal transitions
-  - Conditional updates ensure atomicity
+
+- Verified → settling → submitted → confirmed → settled
+- Guards prevent illegal transitions
+- Conditional updates ensure atomicity
 
 ✓ **Hash Normalization**: lowercase(trim(hash))
-  - Prevents case-based bypassing ("ABC" vs "abc")
-  - Consistent before storage and lookup
-  - Applied uniformly across all operations
+
+- Prevents case-based bypassing ("ABC" vs "abc")
+- Consistent before storage and lookup
+- Applied uniformly across all operations
 
 ✓ **Concurrent Verification**:
-  - Promise.all allows parallel attempts
-  - DB unique constraint ensures exactly one wins
-  - Losers receive REPLAY_DETECTED error
+
+- Promise.all allows parallel attempts
+- DB unique constraint ensures exactly one wins
+- Losers receive REPLAY_DETECTED error
 
 ✓ **Settlement/Receipt Preservation**:
-  - PaymentAttempt remains in DB even after purge
-  - Foreign keys allow settlement tracing
-  - No cascade deletes
-  - No migration of settlement or receipts
+
+- PaymentAttempt remains in DB even after purge
+- Foreign keys allow settlement tracing
+- No cascade deletes
+- No migration of settlement or receipts
 
 ## Testing
 
 ### Test Coverage
+
 - ✓ Duplicate hash rejected
 - ✓ Concurrent attempts (exactly one winner)
 - ✓ Hash normalization (case insensitivity)
@@ -98,11 +108,13 @@
 - ✓ Settlement claim atomicity
 
 ### Running Tests
+
 ```bash
 pnpm test -- prismaPaymentAttemptStore.test.ts
 ```
 
 ### Integration Test Database
+
 - Uses existing Prisma test setup
 - Supports Docker Compose or local PostgreSQL
 - DATABASE_URL environment variable
@@ -110,28 +122,34 @@ pnpm test -- prismaPaymentAttemptStore.test.ts
 ## Assumptions
 
 ✓ **Status Enum Values**: "received", "verified", "settling", "submitted", "confirmed", "settled", "failed", "expired", "timed_out"
-  - Matches existing PaymentStatus type in schema
+
+- Matches existing PaymentStatus type in schema
 
 ✓ **Hash Normalization Rule**: lowercase + trim
-  - Simple, consistent, prevents common bypassing techniques
+
+- Simple, consistent, prevents common bypassing techniques
 
 ✓ **Transactional Atomicity**: Prisma $transaction handles concurrent updates
-  - Prevents race conditions in state transitions
-  - Fail-closed: transition rejected if precondition fails
+
+- Prevents race conditions in state transitions
+- Fail-closed: transition rejected if precondition fails
 
 ✓ **Existing Schema**: PaymentAttempt model already defined
-  - No new columns needed
-  - Unique constraints already present
-  - Migration just documents and optimizes indexes
+
+- No new columns needed
+- Unique constraints already present
+- Migration just documents and optimizes indexes
 
 ## Configuration
 
 ### Environment
+
 - `DATABASE_URL`: PostgreSQL connection string
   - Supports local dev, CI, production
   - No secrets committed (uses environment)
 
 ### Migration
+
 - Auto-applies via `pnpm prisma:migrate:deploy`
 - Backward compatible (no breaking changes)
 - Indexes add performance without downtime
@@ -147,17 +165,20 @@ pnpm test -- prismaPaymentAttemptStore.test.ts
 ## Integration Notes
 
 ### With Existing Code
+
 - Implements same PaymentAttemptStore interface as in-memory version
 - Drop-in replacement
 - In-memory store still works for tests (no breaking changes)
 - Can mix both (in-memory for tests, Prisma for production)
 
 ### With Settlement/Receipt
+
 - No changes to Settlement or Receipt models
 - Foreign keys remain valid even after resource purge
 - Payment evidence preserved indefinitely
 
 ### With Verification Service
+
 - PaymentVerificationService continues to use the store as before
 - Atomic replay detection now happens at DB level instead of memory
 
@@ -171,15 +192,18 @@ pnpm test -- prismaPaymentAttemptStore.test.ts
 ## Troubleshooting
 
 ### "REPLAY_DETECTED on first attempt"
+
 → Check that paymentHash is not being duplicated
 → Verify hash normalization in upstream code
 
 ### "Database connection timeout"
+
 → Set DATABASE_URL
 → Verify PostgreSQL is running
 → Check connection pool settings
 
 ### "P2002 not mapped to REPLAY_DETECTED"
+
 → Verify PrismaClientKnownRequestError catch logic
 → Check Prisma version (expecting 6.19.3+)
 
@@ -193,12 +217,14 @@ pnpm test -- prismaPaymentAttemptStore.test.ts
 ## Monitoring
 
 ### Metrics to Track
+
 - `payment.attempt.created` - Attempts created
 - `payment.attempt.duplicate` - Duplicate hash rejections
 - `payment.attempt.state_transition` - State changes
 - `payment.attempt.db_error` - Database errors
 
 ### Logs to Watch
+
 - "Payment payload has already been used" - Replays detected
 - "Cannot transition from ... to ..." - Invalid state changes
 - "Payment attempt was not found" - Missing records

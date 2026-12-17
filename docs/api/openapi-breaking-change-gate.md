@@ -5,6 +5,7 @@
 The breaking-change detection gate automatically compares the generated OpenAPI specification against a pinned release baseline and enforces that breaking changes are explicitly reviewed and approved before deployment.
 
 **Goals:**
+
 - Prevent unintended breaking changes from reaching CI
 - Make breaking changes visible in code review
 - Provide a clear migration path for approved breaking changes
@@ -21,6 +22,7 @@ pnpm openapi:generate
 ```
 
 This produces:
+
 - `docs/api/openapi.json` - Generated spec (always up-to-date)
 - `docs/api/conformance.json` - Conformance spec
 
@@ -33,6 +35,7 @@ pnpm openapi:check
 ```
 
 Comparison process:
+
 1. Load baseline from `docs/api/baseline/openapi.baseline.json`
 2. Load generated spec from `docs/api/openapi.json`
 3. Detect changes by comparing:
@@ -48,6 +51,7 @@ Comparison process:
 Each detected change is classified as:
 
 **BREAKING** (fail-closed by default):
+
 - Removed paths or operations
 - Removed or newly-required request parameters
 - Removed response codes or properties
@@ -56,12 +60,14 @@ Each detected change is classified as:
 - Tightened constraints (min/max, pattern, format)
 
 **ADDITIVE** (always allowed):
+
 - New paths or operations
 - New optional request parameters
 - New response codes or properties
 - Widened enums on responses
 
 **UNKNOWN** (treated as BREAKING):
+
 - Changes the gate cannot confidently classify
 - Fail-closed behavior: when in doubt, block and ask for human review
 
@@ -78,6 +84,7 @@ If all three conditions are met, the change is moved from `breaking` to `approve
 ### 5. Baseline Update
 
 After a breaking change is approved and merged:
+
 1. The new spec becomes the baseline
 2. `docs/api/baseline/openapi.baseline.json` is updated
 3. Subsequent changes are compared against this new baseline
@@ -108,6 +115,7 @@ pnpm openapi:check
 ```
 
 Output:
+
 ```
 ❌ UNAPPROVED BREAKING CHANGES:
   - Operation removed: DELETE /v1/resources/legacy/{id}
@@ -140,7 +148,7 @@ In your spec definition (or `package.json` if the version is derived from there)
 ```json
 {
   "info": {
-    "version": "0.2.0"  // Changed from 0.1.0
+    "version": "0.2.0" // Changed from 0.1.0
   }
 }
 ```
@@ -153,6 +161,7 @@ pnpm openapi:check
 ```
 
 Output:
+
 ```
 ✓ APPROVED BREAKING CHANGES:
   - Operation removed: DELETE /v1/resources/legacy/{id}
@@ -172,6 +181,7 @@ git commit -m "chore: approve breaking change and bump API version to 0.2.0"
 ### Step 8: Create PR
 
 Create a PR with your changes. Code review should include:
+
 - Verification that migration notes are clear
 - Discussion of deprecation timeline if applicable
 - Confirmation that the new API design is correct
@@ -190,6 +200,7 @@ pnpm openapi:check
 ```
 
 Output:
+
 ```
 ✓ ADDITIVE CHANGES:
   - Optional parameter added: filter (query) in GET /v1/resources
@@ -217,6 +228,7 @@ The `.github/workflows/ci.yml` runs the gate on every PR:
 ```
 
 **Behavior**:
+
 - ✓ Gate passes → PR can merge
 - ✗ Gate fails → PR is blocked until breaking changes are approved
 - Report artifact is always uploaded for review (even on success)
@@ -233,14 +245,14 @@ This ensures CI will not be blocked by a preventable failure.
 
 ## Files and Directories
 
-| File/Directory | Purpose |
-|---|---|
-| `docs/api/openapi.json` | Generated OpenAPI spec (always current) |
-| `docs/api/baseline/openapi.baseline.json` | Baseline for comparison (updated after approval) |
-| `docs/api/compat-decisions.json` | Approved breaking changes |
-| `docs/api/breaking-changes-report.json` | Latest gate report (artifacts in CI) |
-| `scripts/openapi.ts` | Main script; calls gate after generation |
-| `scripts/openapiBreakingChangeDetector.ts` | Detector and classifier logic |
+| File/Directory                             | Purpose                                          |
+| ------------------------------------------ | ------------------------------------------------ |
+| `docs/api/openapi.json`                    | Generated OpenAPI spec (always current)          |
+| `docs/api/baseline/openapi.baseline.json`  | Baseline for comparison (updated after approval) |
+| `docs/api/compat-decisions.json`           | Approved breaking changes                        |
+| `docs/api/breaking-changes-report.json`    | Latest gate report (artifacts in CI)             |
+| `scripts/openapi.ts`                       | Main script; calls gate after generation         |
+| `scripts/openapiBreakingChangeDetector.ts` | Detector and classifier logic                    |
 
 ## Troubleshooting
 
@@ -249,6 +261,7 @@ This ensures CI will not be blocked by a preventable failure.
 The gate found changes it cannot confidently classify. This is fail-closed behavior.
 
 **Fix**: Review the change manually in `docs/api/breaking-changes-report.json` and either:
+
 - Update the detector logic to handle the new case (if it should be ADDITIVE)
 - Approve it in `compat-decisions.json` (if it should be BREAKING)
 
@@ -282,11 +295,13 @@ You recorded a change in `compat-decisions.json` but left `migrationNotes` blank
 **Fix**: Provide clear, actionable migration guidance. Example:
 
 ❌ Bad:
+
 ```json
 "migrationNotes": "Use the new API instead"
 ```
 
 ✓ Good:
+
 ```json
 "migrationNotes": "Replace all calls to `/v1/resources/legacy/{id}` with `/v1/resources/{id}`. Response format is identical; no client code changes required other than the URL. Transition timeline: the legacy endpoint will be removed on 2024-06-01. Contact support@example.com with questions."
 ```

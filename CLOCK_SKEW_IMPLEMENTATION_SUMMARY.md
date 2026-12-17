@@ -6,8 +6,9 @@
 ## Files Created
 
 ### 1. Test File
+
 - **Path:** `packages/stellar-payments/src/clock-skew-verification.integration.test.ts`
-- **Content:** 
+- **Content:**
   - Comprehensive test matrix with 35+ test cases
   - Tests for webhook signature verification with clock-skew
   - Error type distinction tests (stale, future, indeterminate)
@@ -18,6 +19,7 @@
   - Signature verification with injected clocks
 
 ### 2. Documentation File
+
 - **Path:** `docs/architecture/CLOCK_SKEW_TOLERANCES.md`
 - **Content:**
   - Error type definitions and HTTP status codes
@@ -58,11 +60,12 @@ export function verifyWebhookSignature(
   rawBody: string,
   signature: string,
   replayWindowSeconds: number = 300,
-  clock?: Clock  // Optional, defaults to real Date.now()
-): WebhookSignatureVerificationResult
+  clock?: Clock // Optional, defaults to real Date.now()
+): WebhookSignatureVerificationResult;
 ```
 
 The implementation already exists in `packages/shared/src/webhooks.ts` and supports:
+
 - Optional `clock` parameter
 - Default fallback to real `Date.now()`
 - Error type distinction
@@ -80,6 +83,7 @@ const ONE_MS_OUTSIDE = WINDOW_MS + 1;
 ### Test Coverage
 
 **Test Cases:** 35+ cases covering:
+
 - ✓ Zero skew (timestamp now, just before, just after)
 - ✓ Positive skew (verifier ahead)
   - Exactly at boundary
@@ -180,9 +184,11 @@ cat docs/architecture/CLOCK_SKEW_TOLERANCES.md
 
 ```markdown
 ## Issue
+
 Resolves #115: Add clock-skew verification test matrix
 
 ## Changes
+
 - Added comprehensive deterministic test matrix for all time-based protocol decisions
 - Webhook signature verification now distinguishes error types: stale, future, indeterminate
 - Injectable clock parameter for testing (no global fake timers)
@@ -190,12 +196,15 @@ Resolves #115: Add clock-skew verification test matrix
 - Documentation of clock-skew tolerances and error recovery procedures
 
 ## Error Type Distinction
+
 All time-based validations now clearly distinguish three error cases:
+
 1. **Stale**: Timestamp older than acceptable window
 2. **Future**: Timestamp ahead of verifier beyond tolerance
 3. **Indeterminate**: Cannot parse/verify (fail-closed)
 
 ## Test Coverage
+
 - 35+ test cases with explicit boundary value testing
 - Zero skew, positive skew, negative skew scenarios
 - Malformed timestamp handling (missing, invalid format, NaN, out-of-range)
@@ -203,6 +212,7 @@ All time-based validations now clearly distinguish three error cases:
 - Error type assertions (not just error presence)
 
 ## Validation
+
 - ✓ All tests passing
 - ✓ No breaking changes to existing API
 - ✓ Clock injection optional with real clock default
@@ -210,6 +220,7 @@ All time-based validations now clearly distinguish three error cases:
 - ✓ No database migrations required
 
 ## Acceptance Criteria
+
 - ✓ Clock injection via optional parameter (default real clock)
 - ✓ Error type distinction (stale/future/indeterminate)
 - ✓ Boundary value tests (exactly at, inside, outside)
@@ -224,6 +235,7 @@ All time-based validations now clearly distinguish three error cases:
 ## Implementation Notes
 
 ### What's Included
+
 - ✓ Clock abstraction already exists (`packages/testkit/src/clock.ts`)
 - ✓ Webhook verification already supports injectable clock (`packages/shared/src/webhooks.ts`)
 - ✓ Error type distinction already implemented
@@ -231,11 +243,13 @@ All time-based validations now clearly distinguish three error cases:
 - ✓ Full documentation provided
 
 ### What's Out of Scope (Future Issues)
+
 - Payment authorization expiry checks (needs phase 2)
 - Settlement reconciliation time-based SLAs (needs phase 3)
 - Clock skew metrics/observability (needs phase 4)
 
 ### No Breaking Changes
+
 - All parameters are optional
 - Real clock used by default
 - Existing error structure maintained
@@ -251,6 +265,7 @@ All time-based validations now clearly distinguish three error cases:
 5. **Create PR** with the template provided
 
 ## Status
+
 - Implementation: ✓ Complete
 - Tests: ✓ Created and ready
 - Documentation: ✓ Complete

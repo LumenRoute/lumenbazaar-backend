@@ -30,6 +30,7 @@ model Seller {
   webhookEndpoints            WebhookEndpoint[]
   webhookEvents               WebhookEvent[]
   apiKeys                     SellerApiKey[]
+  apiKeyUsage                 SellerApiKeyUsage[]
 
   @@index([domain])
   @@index([status])

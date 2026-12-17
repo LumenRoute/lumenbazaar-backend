@@ -307,7 +307,7 @@ describe("createJobEnvelope", () => {
       versionId: "v1.2.3"
     };
     const envelope = createJobEnvelope(schemaIds.resourceIndexing, payload, "trace-123");
-    
+
     expect(envelope.schemaVersion).toBe(JOB_SCHEMA_VERSION);
     expect(envelope.schemaId).toBe(schemaIds.resourceIndexing);
     expect(envelope.payload).toEqual(payload);
@@ -320,7 +320,7 @@ describe("createJobEnvelope", () => {
       versionId: "v1.2.3"
     };
     const envelope = createJobEnvelope(schemaIds.resourceIndexing, payload);
-    
+
     expect(envelope.schemaVersion).toBe(JOB_SCHEMA_VERSION);
     expect(envelope.schemaId).toBe(schemaIds.resourceIndexing);
     expect(envelope.payload).toEqual(payload);
@@ -336,7 +336,7 @@ describe("createJobEnvelope", () => {
       network: "stellar:pubnet"
     };
     const envelope = createJobEnvelope(schemaIds.settlementConfirmation, payload);
-    
+
     expect(envelope.payload).toEqual(payload);
   });
 
@@ -346,7 +346,7 @@ describe("createJobEnvelope", () => {
       versionId: "v1.2.3"
     };
     const envelope = createJobEnvelope(schemaIds.resourceIndexing, payload);
-    
+
     const result = validateJobEnvelope(envelope);
     expect(result.success).toBe(true);
   });

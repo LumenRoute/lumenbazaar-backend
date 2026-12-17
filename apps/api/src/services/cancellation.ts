@@ -93,10 +93,7 @@ export function handleCancellation(
   error: unknown,
   options: CancellationErrorHandlingOptions
 ): never {
-  if (
-    error instanceof DOMException &&
-    error.name === "AbortError"
-  ) {
+  if (error instanceof DOMException && error.name === "AbortError") {
     if (options.retryable) {
       const err = new Error(`Request cancelled during ${options.context ?? "operation"}`);
       err.name = "RequestCancelledRetryable";

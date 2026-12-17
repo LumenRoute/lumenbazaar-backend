@@ -86,6 +86,7 @@ gh attestation verify \
 ```
 
 The attestation proves:
+
 - **Signer**: GitHub Actions workflow at `LumenRoute/lumenbazaar-backend`
 - **Subject**: The exact artifact digest
 - **Commit**: The source commit SHA (compare against your expectations)

@@ -88,9 +88,9 @@ describe("processGetLatestLedgerResponse", () => {
   it("rejects malformed responses", () => {
     const malformed = { invalid: "structure" };
 
-    expect(() =>
-      processGetLatestLedgerResponse(malformed, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processGetLatestLedgerResponse(malformed, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 
   it("checks response size", () => {
@@ -99,9 +99,9 @@ describe("processGetLatestLedgerResponse", () => {
       data: "x".repeat(11 * 1024 * 1024) // 11 MB
     };
 
-    expect(() =>
-      processGetLatestLedgerResponse(oversized, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processGetLatestLedgerResponse(oversized, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 
   it("validates semantic invariants", () => {
@@ -113,9 +113,9 @@ describe("processGetLatestLedgerResponse", () => {
       }
     };
 
-    expect(() =>
-      processGetLatestLedgerResponse(invalidSeq, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processGetLatestLedgerResponse(invalidSeq, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 });
 
@@ -151,9 +151,9 @@ describe("processGetTransactionResponse", () => {
       }
     };
 
-    expect(() =>
-      processGetTransactionResponse(badOrder, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processGetTransactionResponse(badOrder, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 
   it("requires envelope for SUCCESS status", () => {
@@ -165,9 +165,9 @@ describe("processGetTransactionResponse", () => {
       }
     };
 
-    expect(() =>
-      processGetTransactionResponse(noEnvelope, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processGetTransactionResponse(noEnvelope, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 
   it("checks response size", () => {
@@ -176,9 +176,9 @@ describe("processGetTransactionResponse", () => {
       data: "x".repeat(11 * 1024 * 1024)
     };
 
-    expect(() =>
-      processGetTransactionResponse(oversized, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processGetTransactionResponse(oversized, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 });
 
@@ -215,9 +215,9 @@ describe("processSendTransactionResponse", () => {
       id: 1
     };
 
-    expect(() =>
-      processSendTransactionResponse(errorNoXdr, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processSendTransactionResponse(errorNoXdr, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 
   it("rejects invalid hash format", () => {
@@ -229,9 +229,9 @@ describe("processSendTransactionResponse", () => {
       }
     };
 
-    expect(() =>
-      processSendTransactionResponse(badHash, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processSendTransactionResponse(badHash, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 
   it("checks response size", () => {
@@ -240,9 +240,9 @@ describe("processSendTransactionResponse", () => {
       data: "x".repeat(11 * 1024 * 1024)
     };
 
-    expect(() =>
-      processSendTransactionResponse(oversized, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processSendTransactionResponse(oversized, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 });
 
@@ -250,10 +250,7 @@ describe("processSendTransactionResponse", () => {
 
 describe("handleRpcValidationError", () => {
   it("maps RpcValidationError to fail-closed decision", () => {
-    const error = new RpcValidationError(
-      RpcValidationErrorKind.MALFORMED,
-      "Invalid response"
-    );
+    const error = new RpcValidationError(RpcValidationErrorKind.MALFORMED, "Invalid response");
 
     const result = handleRpcValidationError(error);
 
@@ -309,9 +306,9 @@ describe("Settlement boundary validation guarantees", () => {
   it("ensures malformed RPC never reaches settlement decisions", () => {
     const malformed = { jsonrpc: "not 2.0" };
 
-    expect(() =>
-      processGetLatestLedgerResponse(malformed, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processGetLatestLedgerResponse(malformed, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 
   it("ensures wrong-network RPC never reaches settlement decisions", () => {
@@ -330,9 +327,9 @@ describe("Settlement boundary validation guarantees", () => {
       }
     };
 
-    expect(() =>
-      processGetTransactionResponse(impossible, "stellar:testnet")
-    ).toThrow(RpcValidationError);
+    expect(() => processGetTransactionResponse(impossible, "stellar:testnet")).toThrow(
+      RpcValidationError
+    );
   });
 
   it("validates all integration points with consistent error handling", () => {

@@ -52,7 +52,9 @@ describe("PrismaPaymentStateTransitionAuditStore", () => {
           throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
             code: "P2002",
             clientVersion: "6.0.0",
-            meta: { target: "PaymentStateTransitionAudit_sessionId_priorStatus_nextStatus_timestamp_key" }
+            meta: {
+              target: "PaymentStateTransitionAudit_sessionId_priorStatus_nextStatus_timestamp_key"
+            }
           });
         }),
         findMany: vi.fn(),

@@ -94,10 +94,7 @@ export function validateCompressionConfig(config: Partial<CompressionConfig>): C
     merged.compressionLevel = defaultCompressionConfig.compressionLevel;
   }
 
-  if (
-    !Array.isArray(merged.allowedContentTypes) ||
-    merged.allowedContentTypes.length === 0
-  ) {
+  if (!Array.isArray(merged.allowedContentTypes) || merged.allowedContentTypes.length === 0) {
     merged.allowedContentTypes = defaultCompressionConfig.allowedContentTypes;
   }
 
@@ -150,10 +147,7 @@ export function shouldCompress(
   }
 
   // Content-type is already compressed or binary
-  if (
-    isAlreadyCompressed(options.contentType) ||
-    isBinaryContentType(options.contentType)
-  ) {
+  if (isAlreadyCompressed(options.contentType) || isBinaryContentType(options.contentType)) {
     return false;
   }
 
@@ -188,8 +182,12 @@ export function shouldCompress(
  */
 function isAlreadyCompressed(contentType: string): boolean {
   const normalizedType = contentType.toLowerCase();
-  return normalizedType.includes("gzip") || normalizedType.includes("deflate") ||
-    normalizedType.includes("brotli") || normalizedType.includes("compress");
+  return (
+    normalizedType.includes("gzip") ||
+    normalizedType.includes("deflate") ||
+    normalizedType.includes("brotli") ||
+    normalizedType.includes("compress")
+  );
 }
 
 /**
@@ -222,10 +220,7 @@ function isAllowedContentType(contentType: string, allowed: string[]): boolean {
 function isSensitivePath(path: string, patterns: string[]): boolean {
   return patterns.some((pattern) => {
     // Simple glob matching: * matches any segment
-    const regex = pattern
-      .replace(/\./g, "\\.")
-      .replace(/\*/g, "[^/]*")
-      .replace(/\//g, "\\/");
+    const regex = pattern.replace(/\./g, "\\.").replace(/\*/g, "[^/]*").replace(/\//g, "\\/");
     return new RegExp(`^${regex}$`).test(path);
   });
 }

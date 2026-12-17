@@ -18,6 +18,7 @@ Restoration deadline: 2024-02-09 14:00:00 UTC (now + 30 days)
 ```
 
 Restoration is allowed only if:
+
 - `restoreDeadline > now()`
 - Caller is the resource owner
 - Resource is not already purged
@@ -32,10 +33,12 @@ If-Match: <version>
 ```
 
 **Prerequisites**:
+
 - Caller must be the resource owner (authenticated via API key)
 - Request must include `If-Match` header with current resource version (optimistic concurrency)
 
 **Response** (on success):
+
 ```json
 {
   "id": "resource_abc123",
@@ -57,14 +60,15 @@ If-Match: <version>
 
 ### Schema Changes
 
-| Column | Type | Purpose |
-|--------|------|---------|
-| `deletedAt` | `TIMESTAMP` | When the resource was soft-deleted (NULL if not deleted) |
-| `deletedBy` | `TEXT` | Seller ID that deleted the resource |
-| `restoreDeadline` | `TIMESTAMP` | Deadline after which restoration is no longer allowed |
-| `purgedAt` | `TIMESTAMP` | When the resource was permanently purged (NULL if not purged) |
+| Column            | Type        | Purpose                                                       |
+| ----------------- | ----------- | ------------------------------------------------------------- |
+| `deletedAt`       | `TIMESTAMP` | When the resource was soft-deleted (NULL if not deleted)      |
+| `deletedBy`       | `TEXT`      | Seller ID that deleted the resource                           |
+| `restoreDeadline` | `TIMESTAMP` | Deadline after which restoration is no longer allowed         |
+| `purgedAt`        | `TIMESTAMP` | When the resource was permanently purged (NULL if not purged) |
 
 Indexes support efficient queries for:
+
 - Finding deleted resources: `@@index([deletedAt])`
 - Finding expiring/expired resources: `@@index([restoreDeadline])`
 - Batched purge queries: `@@index([status, restoreDeadline])`
@@ -79,6 +83,7 @@ If-Match: <version>
 ```
 
 **Prerequisites**:
+
 - Resource must be soft-deleted (`deletedAt IS NOT NULL`)
 - Restoration deadline must not have expired (`restoreDeadline > now()`)
 - Resource must not be purged (`purgedAt IS NULL`)
@@ -86,6 +91,7 @@ If-Match: <version>
 - Request must include `If-Match` header with current resource version
 
 **Response** (on success):
+
 ```json
 {
   "id": "resource_abc123",
@@ -123,10 +129,12 @@ The purge worker runs as a recurring job to permanently purge expired resources.
 **Batch Size**: 100 resources per job (configurable via `PURGE_BATCH_SIZE`)
 
 **Ordering** (deterministic and stable):
+
 1. Primary: `restoreDeadline` ascending (oldest first)
 2. Secondary: `id` ascending (for stability)
 
 **Process**:
+
 1. Query up to 100 soft-deleted resources past their `restoreDeadline`
 2. For each resource:
    - Update atomically only if still in soft-deleted state (`deletedAt IS NOT NULL, purgedAt IS NULL`)
@@ -139,6 +147,7 @@ The purge worker runs as a recurring job to permanently purge expired resources.
 ### Idempotency
 
 The purge worker is idempotent:
+
 - Conditional updates prevent double-purging
 - Re-running a job or handling overlapping runs cannot fail or corrupt data
 - Attempt to purge already-purged resource is a no-op
@@ -148,6 +157,7 @@ The purge worker is idempotent:
 Resources are never cascade-deleted; settlement and receipt records remain intact. Instead, catalog data is **tombstoned**:
 
 **Before Purge**:
+
 ```json
 {
   "name": "Private Payment API",
@@ -159,6 +169,7 @@ Resources are never cascade-deleted; settlement and receipt records remain intac
 ```
 
 **After Purge** (all fields redacted):
+
 ```json
 {
   "name": "[Purged]",
@@ -182,16 +193,24 @@ Resources are never cascade-deleted; settlement and receipt records remain intac
 ### Logging
 
 **Soft-Delete**:
+
 ```json
-{"event": "resource.soft_delete", "resourceId": "...", "sellerId": "...", "restoreDeadline": "..."}
+{
+  "event": "resource.soft_delete",
+  "resourceId": "...",
+  "sellerId": "...",
+  "restoreDeadline": "..."
+}
 ```
 
 **Restore**:
+
 ```json
-{"event": "resource.restore", "resourceId": "...", "sellerId": "...", "restoredAt": "..."}
+{ "event": "resource.restore", "resourceId": "...", "sellerId": "...", "restoredAt": "..." }
 ```
 
 **Purge Batch** (per job):
+
 ```json
 {
   "event": "resource.purge.batch",
@@ -214,16 +233,19 @@ Resources are never cascade-deleted; settlement and receipt records remain intac
 ## Authorization
 
 ### Soft-Delete
+
 - Requires seller API key with scope including resource management
 - Owner validation: caller's `sellerId` must match resource owner
 - Failure: `FORBIDDEN`
 
 ### Restore
+
 - Requires seller API key with scope including resource management
 - Owner validation: caller's `sellerId` must match resource owner
 - Failure: `FORBIDDEN`
 
 ### Purge (Worker)
+
 - No authorization check (system/worker privilege)
 - Runs as internal service
 
@@ -344,6 +366,7 @@ Purge jobs process up to 100 resources per job. For large datasets:
 Purge is designed to NOT cascade-delete settlements. References remain; catalog data is tombstoned.
 
 **Verification**:
+
 ```sql
 SELECT count(*) FROM "Settlement" s
 JOIN "PaymentAttempt" pa ON s."paymentAttemptId" = pa.id

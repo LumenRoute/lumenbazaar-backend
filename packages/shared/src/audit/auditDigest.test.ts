@@ -234,7 +234,13 @@ describe("auditDigest", () => {
       const predecessorHash = "GENESIS";
       const checkpointTime = "2025-01-01T00:00:00Z";
 
-      const checkpoint = createAuditCheckpoint(1, digest, recordHash, predecessorHash, checkpointTime);
+      const checkpoint = createAuditCheckpoint(
+        1,
+        digest,
+        recordHash,
+        predecessorHash,
+        checkpointTime
+      );
 
       expect(checkpoint).toEqual({
         version: AUDIT_DIGEST_VERSION,

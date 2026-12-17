@@ -52,10 +52,7 @@ export interface WriteOutboxEventInput {
  *   });
  * });
  */
-export async function writeOutboxEvent(
-  tx: Prisma.TransactionClient,
-  input: WriteOutboxEventInput
-) {
+export async function writeOutboxEvent(tx: Prisma.TransactionClient, input: WriteOutboxEventInput) {
   return tx.outboxEvent.create({
     data: {
       id: `outbox_${randomUUID().replaceAll("-", "").slice(0, 20)}`,

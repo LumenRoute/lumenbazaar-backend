@@ -128,7 +128,10 @@ export class KmsFacilitatorSignerProvider implements FacilitatorSignerProvider {
 
   async assertReady(): Promise<void> {
     try {
-      await this.withTimeout(this.options.adapter.assertReady(), "KMS provider readiness check timed out.");
+      await this.withTimeout(
+        this.options.adapter.assertReady(),
+        "KMS provider readiness check timed out."
+      );
     } catch (error) {
       throw this.mapKmsError(error, "KMS provider readiness check failed.");
     }
@@ -188,9 +191,7 @@ export class KmsFacilitatorSignerProvider implements FacilitatorSignerProvider {
       state: "active",
       network: this.options.network,
       provider: "kms",
-      ...(retiring === undefined
-        ? {}
-        : { retireAt: new Date(retiring.retireAt).toISOString() })
+      ...(retiring === undefined ? {} : { retireAt: new Date(retiring.retireAt).toISOString() })
     };
   }
 
@@ -258,14 +259,15 @@ export class KmsFacilitatorSignerProvider implements FacilitatorSignerProvider {
       version: retiring.version,
       keyId: retiring.keyId
     };
-    this.retiring = current === undefined
-      ? undefined
-      : {
-          signer: current.signer,
-          version: current.version,
-          keyId: current.keyId,
-          retireAt: this.now() + this.retireWindowMs
-        };
+    this.retiring =
+      current === undefined
+        ? undefined
+        : {
+            signer: current.signer,
+            version: current.version,
+            keyId: current.keyId,
+            retireAt: this.now() + this.retireWindowMs
+          };
     this.record({
       type: "rotation_rolled_back",
       keyId: retiring.keyId,
@@ -317,7 +319,10 @@ export class KmsFacilitatorSignerProvider implements FacilitatorSignerProvider {
 
   private async readKeyId(): Promise<SignerKeyId> {
     try {
-      const keyId = await this.withTimeout(this.options.adapter.getKeyId(), "KMS key id lookup timed out.");
+      const keyId = await this.withTimeout(
+        this.options.adapter.getKeyId(),
+        "KMS key id lookup timed out."
+      );
       if (keyId.length === 0) {
         throw signerUnavailable("KMS key id is unavailable.");
       }
@@ -330,7 +335,10 @@ export class KmsFacilitatorSignerProvider implements FacilitatorSignerProvider {
   private async buildSigner(keyId: SignerKeyId): Promise<FacilitatorStellarSigner> {
     let address: string;
     try {
-      address = await this.withTimeout(this.options.adapter.getAddress(), "KMS address derivation timed out.");
+      address = await this.withTimeout(
+        this.options.adapter.getAddress(),
+        "KMS address derivation timed out."
+      );
     } catch (error) {
       throw this.mapKmsError(error, "KMS address derivation failed.");
     }
@@ -381,7 +389,11 @@ export class KmsFacilitatorSignerProvider implements FacilitatorSignerProvider {
       return error;
     }
     const code = extractErrorCode(error);
-    if (code === "AccessDenied" || code === "AccessDeniedException" || code === "PermissionDenied") {
+    if (
+      code === "AccessDenied" ||
+      code === "AccessDeniedException" ||
+      code === "PermissionDenied"
+    ) {
       return signerUnavailable("KMS permission denied.");
     }
     if (code === "TimeoutError" || code === "RequestTimeout" || code === "ThrottlingException") {
@@ -479,9 +491,7 @@ export class EnvironmentFacilitatorSignerProvider implements FacilitatorSignerPr
       state: "active",
       network: this.options.network,
       provider: "environment",
-      ...(retiring === undefined
-        ? {}
-        : { retireAt: new Date(retiring.retireAt).toISOString() })
+      ...(retiring === undefined ? {} : { retireAt: new Date(retiring.retireAt).toISOString() })
     };
   }
 
@@ -563,14 +573,15 @@ export class EnvironmentFacilitatorSignerProvider implements FacilitatorSignerPr
       version: retiring.version,
       keyId: retiring.keyId
     };
-    this.retiring = current === undefined
-      ? undefined
-      : {
-          signer: current.signer,
-          version: current.version,
-          keyId: current.keyId,
-          retireAt: this.now() + this.retireWindowMs
-        };
+    this.retiring =
+      current === undefined
+        ? undefined
+        : {
+            signer: current.signer,
+            version: current.version,
+            keyId: current.keyId,
+            retireAt: this.now() + this.retireWindowMs
+          };
     this.record({
       type: "rotation_rolled_back",
       keyId: retiring.keyId,
@@ -691,9 +702,7 @@ export function createRuntimeFacilitatorSignerProvider(
   }
 
   const retireWindowMs =
-    config.signer.overlapSeconds > 0
-      ? config.signer.overlapSeconds * 1000
-      : undefined;
+    config.signer.overlapSeconds > 0 ? config.signer.overlapSeconds * 1000 : undefined;
 
   if (config.signer.provider === "kms") {
     // KMS is configured but no adapter is wired here; fail closed rather than
@@ -707,8 +716,7 @@ export function createRuntimeFacilitatorSignerProvider(
     ...(retireWindowMs === undefined ? {} : { retireWindowMs }),
     readSecret: () => ({
       secret: environment.FACILITATOR_SIGNING_KEY ?? "",
-      version:
-        environment.FACILITATOR_SIGNING_KEY_VERSION ?? config.signer.keyVersion ?? ""
+      version: environment.FACILITATOR_SIGNING_KEY_VERSION ?? config.signer.keyVersion ?? ""
     })
   });
 }

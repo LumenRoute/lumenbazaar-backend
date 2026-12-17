@@ -7,10 +7,7 @@ import {
 } from "./openapiBreakingChangeDetector.js";
 
 describe("OpenAPI Breaking Change Detector", () => {
-  const createSpec = (
-    version: string,
-    overrides: Partial<OpenApiSpec> = {}
-  ): OpenApiSpec => ({
+  const createSpec = (version: string, overrides: Partial<OpenApiSpec> = {}): OpenApiSpec => ({
     info: { version },
     paths: {},
     ...overrides

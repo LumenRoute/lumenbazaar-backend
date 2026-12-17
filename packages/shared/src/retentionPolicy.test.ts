@@ -356,15 +356,15 @@ describe("Policy Structure Validation", () => {
     it("archive threshold is greater than stale payment threshold", () => {
       const policy = DEFAULT_TESTNET_POLICY;
 
-      expect(policy.cleanup.archiveThresholdMs).toBeGreaterThan(
-        policy.cleanup.stalePaymentAgeMs
-      );
+      expect(policy.cleanup.archiveThresholdMs).toBeGreaterThan(policy.cleanup.stalePaymentAgeMs);
     });
 
     it("cleanup configuration thresholds match retention windows", () => {
       const policy = DEFAULT_TESTNET_POLICY;
 
-      expect(policy.cleanup.expiredPaymentThresholdMs).toBe(policy.retentionWindows.stalePaymentAgeMs);
+      expect(policy.cleanup.expiredPaymentThresholdMs).toBe(
+        policy.retentionWindows.stalePaymentAgeMs
+      );
       expect(policy.cleanup.archiveThresholdMs).toBe(policy.retentionWindows.archivePaymentAgeMs);
     });
 

@@ -145,7 +145,7 @@ export class SettlementService {
       this.config
     );
     const paymentHash = computePaymentHash(normalized.paymentPayload);
-    
+
     // Check for cancellation before database lookups
     if (options.signal?.aborted) {
       throw options.signal.reason ?? new DOMException("Request cancelled", "AbortError");

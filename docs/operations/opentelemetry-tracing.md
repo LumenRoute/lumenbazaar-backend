@@ -4,14 +4,14 @@ The API, MCP HTTP server, and BullMQ workers support W3C Trace Context (`tracepa
 
 ## Configuration
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `OTEL_SDK_DISABLED` | `false` | Set to `true` to disable trace creation, propagation, and export. |
-| `OTEL_TRACES_SAMPLER` | `parentbased_always_on` | Sampler strategy: `always_on`, `always_off`, `parentbased_always_on`, `parentbased_always_off`, `traceidratio`, or `parentbased_traceidratio`. Unknown values fail closed. |
-| `OTEL_TRACES_SAMPLER_ARG` | `1` | Sampling probability from `0` to `1` when a ratio sampler is selected. Values outside the range are clamped. |
-| `OTEL_SERVICE_NAME` | `lumenbazaar-backend` | Resource service name sent to OTLP. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | Base OTLP endpoint; the exporter appends `/v1/traces`. |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | unset | Full traces endpoint; takes precedence over the base endpoint. |
+| Variable                             | Default                 | Purpose                                                                                                                                                                    |
+| ------------------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OTEL_SDK_DISABLED`                  | `false`                 | Set to `true` to disable trace creation, propagation, and export.                                                                                                          |
+| `OTEL_TRACES_SAMPLER`                | `parentbased_always_on` | Sampler strategy: `always_on`, `always_off`, `parentbased_always_on`, `parentbased_always_off`, `traceidratio`, or `parentbased_traceidratio`. Unknown values fail closed. |
+| `OTEL_TRACES_SAMPLER_ARG`            | `1`                     | Sampling probability from `0` to `1` when a ratio sampler is selected. Values outside the range are clamped.                                                               |
+| `OTEL_SERVICE_NAME`                  | `lumenbazaar-backend`   | Resource service name sent to OTLP.                                                                                                                                        |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`        | unset                   | Base OTLP endpoint; the exporter appends `/v1/traces`.                                                                                                                     |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | unset                   | Full traces endpoint; takes precedence over the base endpoint.                                                                                                             |
 
 If no endpoint is configured, spans are not sent anywhere. The exporter uses a short request timeout and swallows transport failures so telemetry cannot interrupt business operations.
 

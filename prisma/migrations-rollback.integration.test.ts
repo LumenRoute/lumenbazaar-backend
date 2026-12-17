@@ -2,10 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { PrismaClient } from "@prisma/client";
-import {
-  createDisposableTestDatabase,
-  runMigrations
-} from "@lumenbazaar/testkit";
+import { createDisposableTestDatabase, runMigrations } from "@lumenbazaar/testkit";
 
 const execAsync = promisify(exec);
 

@@ -35,17 +35,9 @@ interface ReconciliationReport {
   issues: string[];
 }
 
-const CRITICAL_TABLES = [
-  "PaymentAttempt",
-  "Settlement",
-  "Receipt",
-  "PaymentSession",
-];
+const CRITICAL_TABLES = ["PaymentAttempt", "Settlement", "Receipt", "PaymentSession"];
 
-async function getTableCount(
-  dbUrl: string,
-  tableName: string
-): Promise<number> {
+async function getTableCount(dbUrl: string, tableName: string): Promise<number> {
   const result = spawnSync(
     "psql",
     [
@@ -53,17 +45,15 @@ async function getTableCount(
       "--no-password",
       "-t", // tuples only
       "-c",
-      `SELECT COUNT(*) FROM "${tableName}";`,
+      `SELECT COUNT(*) FROM "${tableName}";`
     ],
     {
-      encoding: "utf-8",
+      encoding: "utf-8"
     }
   );
 
   if (result.status !== 0) {
-    throw new Error(
-      `Failed to count ${tableName}: ${result.stderr || "unknown error"}`
-    );
+    throw new Error(`Failed to count ${tableName}: ${result.stderr || "unknown error"}`);
   }
 
   return parseInt(result.stdout.trim(), 10);
@@ -84,10 +74,10 @@ async function verifyReferentialIntegrity(dbUrl: string): Promise<string[]> {
       "-c",
       `SELECT COUNT(*) FROM "PaymentAttempt" pa 
        WHERE pa."resourceId" IS NOT NULL 
-       AND NOT EXISTS (SELECT 1 FROM "Resource" r WHERE r.id = pa."resourceId");`,
+       AND NOT EXISTS (SELECT 1 FROM "Resource" r WHERE r.id = pa."resourceId");`
     ],
     {
-      encoding: "utf-8",
+      encoding: "utf-8"
     }
   );
 
@@ -107,19 +97,17 @@ async function verifyReferentialIntegrity(dbUrl: string): Promise<string[]> {
       "-t",
       "-c",
       `SELECT COUNT(*) FROM "Settlement" s 
-       WHERE NOT EXISTS (SELECT 1 FROM "PaymentAttempt" pa WHERE pa.id = s."paymentAttemptId");`,
+       WHERE NOT EXISTS (SELECT 1 FROM "PaymentAttempt" pa WHERE pa.id = s."paymentAttemptId");`
     ],
     {
-      encoding: "utf-8",
+      encoding: "utf-8"
     }
   );
 
   if (orphanedSettlements.status === 0) {
     const count = parseInt(orphanedSettlements.stdout.trim(), 10);
     if (count > 0) {
-      issues.push(
-        `${count} orphaned Settlement records (missing PaymentAttempt)`
-      );
+      issues.push(`${count} orphaned Settlement records (missing PaymentAttempt)`);
     }
   }
 
@@ -132,10 +120,10 @@ async function verifyReferentialIntegrity(dbUrl: string): Promise<string[]> {
       "-t",
       "-c",
       `SELECT COUNT(*) FROM "Receipt" r 
-       WHERE NOT EXISTS (SELECT 1 FROM "PaymentAttempt" pa WHERE pa.id = r."paymentAttemptId");`,
+       WHERE NOT EXISTS (SELECT 1 FROM "PaymentAttempt" pa WHERE pa.id = r."paymentAttemptId");`
     ],
     {
-      encoding: "utf-8",
+      encoding: "utf-8"
     }
   );
 
@@ -167,10 +155,10 @@ async function verifyIdempotencyKeys(dbUrl: string): Promise<string[]> {
         FROM "PaymentAttempt" 
         GROUP BY "idempotencyKey" 
         HAVING COUNT(*) > 1
-      ) x;`,
+      ) x;`
     ],
     {
-      encoding: "utf-8",
+      encoding: "utf-8"
     }
   );
 
@@ -189,10 +177,10 @@ async function verifyIdempotencyKeys(dbUrl: string): Promise<string[]> {
       "--no-password",
       "-t",
       "-c",
-      `SELECT COUNT(*) FROM "PaymentAttempt" WHERE "idempotencyKey" IS NULL;`,
+      `SELECT COUNT(*) FROM "PaymentAttempt" WHERE "idempotencyKey" IS NULL;`
     ],
     {
-      encoding: "utf-8",
+      encoding: "utf-8"
     }
   );
 
@@ -214,9 +202,7 @@ async function reconcileBackup(): Promise<void> {
   }
 
   const sourceDbUrl =
-    process.argv[3] ||
-    process.env.PRIMARY_DATABASE_URL ||
-    process.env.DATABASE_URL;
+    process.argv[3] || process.env.PRIMARY_DATABASE_URL || process.env.DATABASE_URL;
 
   if (!sourceDbUrl) {
     throw new Error(
@@ -244,7 +230,7 @@ async function reconcileBackup(): Promise<void> {
         table,
         sourceCount,
         restoredCount,
-        matches,
+        matches
       };
 
       if (!matches) {
@@ -257,12 +243,8 @@ async function reconcileBackup(): Promise<void> {
       results.push(result);
       console.log(`    ✓ ${sourceCount} records`);
     } catch (error) {
-      console.error(
-        `    ✗ Failed: ${error instanceof Error ? error.message : String(error)}`
-      );
-      issues.push(
-        `${table}: ${error instanceof Error ? error.message : String(error)}`
-      );
+      console.error(`    ✗ Failed: ${error instanceof Error ? error.message : String(error)}`);
+      issues.push(`${table}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -307,9 +289,7 @@ async function reconcileBackup(): Promise<void> {
   console.log("\nRecord Counts:");
   results.forEach((r) => {
     const symbol = r.matches ? "✓" : "✗";
-    console.log(
-      `  ${symbol} ${r.table}: ${r.sourceCount} → ${r.restoredCount}`
-    );
+    console.log(`  ${symbol} ${r.table}: ${r.sourceCount} → ${r.restoredCount}`);
   });
 
   if (issues.length > 0) {
@@ -328,9 +308,7 @@ async function main() {
   try {
     await reconcileBackup();
   } catch (error) {
-    console.error(
-      `✗ Error: ${error instanceof Error ? error.message : String(error)}`
-    );
+    console.error(`✗ Error: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
 }

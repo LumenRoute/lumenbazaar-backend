@@ -201,7 +201,7 @@ export async function handleSettlementConfirmation(
       "utf8"
     )
     .digest("hex");
-  
+
   // Validate ledger sequence monotonicity before persisting
   const sequenceValidation = validateLedgerSequenceMonotonicity(
     { ledger: state.ledger, transactionHash },
