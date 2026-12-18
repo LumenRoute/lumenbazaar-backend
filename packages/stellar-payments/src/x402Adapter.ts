@@ -1,4 +1,5 @@
 import { type AppConfig, type ErrorCode } from "@lumenbazaar/shared";
+import { stellarRequestTimeouts } from "./requestDeadline.js";
 import { type SettleResponse, type VerifyResponse } from "@x402/core/types";
 import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
 
@@ -278,7 +279,7 @@ async function resolveRpcFinality(input: {
           method: "getTransaction",
           params: { hash: input.transactionHash }
         }),
-        signal: AbortSignal.timeout(5_000)
+        signal: AbortSignal.timeout(stellarRequestTimeouts.finality)
       });
 
       if (!response.ok) {
