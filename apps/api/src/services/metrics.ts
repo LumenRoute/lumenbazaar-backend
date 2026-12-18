@@ -1,6 +1,8 @@
 import { Counter, Gauge, Histogram, Registry } from "prom-client";
 
 import {
+  getSlowQueryMetrics,
+  getStatementTimeoutMetrics,
   getTransactionRetryMetrics,
   type SchemaCacheEvent,
   type SchemaCacheMetrics
@@ -175,6 +177,19 @@ export function createMetricsService(): MetricsService {
     labelNames: ["operation", "conflict", "outcome"] as const,
     registers: [registry]
   });
+  const slowQueryDuration = new Histogram({
+    name: "lumenbazaar_db_slow_query_seconds",
+    help: "Database queries exceeding 80% of the statement timeout, by bounded operation and workload.",
+    labelNames: ["operation", "workload"] as const,
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5],
+    registers: [registry]
+  });
+  const statementTimeouts = new Counter({
+    name: "lumenbazaar_db_statement_timeouts_total",
+    help: "Database statement timeouts by bounded operation, workload, and reason.",
+    labelNames: ["operation", "workload", "reason"] as const,
+    registers: [registry]
+  });
 
   for (const queue of knownQueues) {
     queueDepth.set({ queue }, 0);
@@ -188,6 +203,18 @@ export function createMetricsService(): MetricsService {
       for (const metric of getTransactionRetryMetrics()) {
         transactionRetries.set(
           { operation: metric.operation, conflict: metric.conflict, outcome: metric.outcome },
+          metric.count
+        );
+      }
+      for (const metric of getSlowQueryMetrics()) {
+        slowQueryDuration.observe(
+          { operation: metric.operation, workload: metric.workload },
+          metric.durationMs / 1000
+        );
+      }
+      for (const metric of getStatementTimeoutMetrics()) {
+        statementTimeouts.inc(
+          { operation: metric.operation, workload: metric.workload, reason: metric.reason },
           metric.count
         );
       }

@@ -1,4 +1,7 @@
-import { createPrismaClient, type AppConfig } from "@lumenbazaar/shared";
+import {
+  createPrismaClientForWorkload,
+  type AppConfig
+} from "@lumenbazaar/shared";
 
 import { InMemoryPaymentAttemptStore, type PaymentAttemptStore } from "./paymentAttemptStore.js";
 import { InMemoryPaymentSessionStore, type PaymentSessionStore } from "./paymentSession.js";
@@ -33,7 +36,7 @@ export function createPaymentPersistence(config: AppConfig): PaymentPersistenceB
     };
   }
 
-  const client = createPrismaClient(config.databaseUrl);
+  const client = createPrismaClientForWorkload(config.databaseUrl, config, "api");
   return {
     attemptStore: new PrismaPaymentAttemptStore(client),
     settlementStore: new PrismaSettlementStore(client),

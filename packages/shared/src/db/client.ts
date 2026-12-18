@@ -1,23 +1,60 @@
-import { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
+
+import type { AppConfig } from "../config.js";
+import {
+  createStatementTimeoutPrismaClient,
+  type StatementTimeoutWorkload
+} from "./statementTimeout.js";
 
 let sharedClient: PrismaClient | undefined;
 
-export function createPrismaClient(databaseUrl = process.env.DATABASE_URL) {
+export type CreatePrismaClientOptions = {
+  /** Statement timeout in milliseconds. When omitted, no timeout is applied. */
+  statementTimeoutMs?: number;
+  /** Bounded operation label for slow-query and timeout metrics. */
+  operationLabel?: string;
+  /** Workload type for metrics classification. Defaults to "api". */
+  workload?: StatementTimeoutWorkload;
+};
+
+export function createPrismaClient(
+  databaseUrl = process.env.DATABASE_URL,
+  options: CreatePrismaClientOptions = {}
+) {
   if (databaseUrl === undefined) {
     return new PrismaClient();
   }
 
-  return new PrismaClient({
+  const baseClient = new PrismaClient({
     datasources: {
       db: {
         url: databaseUrl
       }
     }
   });
+
+  if (options.statementTimeoutMs !== undefined && options.statementTimeoutMs > 0) {
+    return createStatementTimeoutPrismaClient(databaseUrl, {
+      timeoutMs: options.statementTimeoutMs,
+      operationLabel: options.operationLabel ?? "unknown",
+      workload: options.workload ?? "api"
+    });
+  }
+
+  return baseClient;
 }
 
-export function getPrismaClient() {
-  sharedClient ??= createPrismaClient();
+export function getPrismaClient(config?: AppConfig) {
+  sharedClient ??= createPrismaClient(
+    process.env.DATABASE_URL,
+    config !== undefined
+      ? {
+          statementTimeoutMs: config.database.statementTimeoutMs.default,
+          operationLabel: "worker",
+          workload: "worker"
+        }
+      : undefined
+  );
   return sharedClient;
 }
 

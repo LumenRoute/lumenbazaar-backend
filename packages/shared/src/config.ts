@@ -173,7 +173,8 @@ export const envSchema = z.object({
    * considered stale and results are marked as degraded. Applies to all
    * search endpoints.
    */
-  SEARCH_INDEX_MAX_AGE_MS: z.coerce.number().int().positive().default(300_000) // 5 minutes
+  SEARCH_INDEX_MAX_AGE_MS: z.coerce.number().int().positive().default(300_000),
+  /**
    * Days seller API key usage audit records are retained before cleanup
    * deletes them. Records carry only the key identifier, route template,
    * outcome class, timestamp, and a keyed source fingerprint.
@@ -192,6 +193,17 @@ export const envSchema = z.object({
     .positive()
     .max(64 * 1024 * 1024)
     .default(4 * 1024 * 1024),
+  /**
+   * Database statement timeouts in milliseconds. Each workload type (API,
+   * worker, maintenance) can override the default. When a statement exceeds
+   * its timeout, PostgreSQL cancels it and Prisma throws; the shared
+   * `DatabaseStatementTimeoutError` classifies the failure with a stable
+   * reason code.
+   */
+  DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS: z.coerce.number().int().positive().default(10_000),
+  DATABASE_STATEMENT_TIMEOUT_API_MS: z.coerce.number().int().positive().optional(),
+  DATABASE_STATEMENT_TIMEOUT_WORKER_MS: z.coerce.number().int().positive().optional(),
+  DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS: z.coerce.number().int().positive().optional(),
   SCHEMA_CACHE_TTL_MS: z.coerce
     .number()
     .int()
@@ -588,6 +600,7 @@ export const configKeyMetadata: Record<keyof RawEnv, ConfigKeyMetadata> = {
     sensitivity: "non-secret",
     section: "features",
     description: "Maximum age in milliseconds of search index results before they are marked as stale."
+  },
   SELLER_API_KEY_USAGE_RETENTION_DAYS: {
     owner: "api",
     sensitivity: "non-secret",
@@ -611,6 +624,38 @@ export const configKeyMetadata: Record<keyof RawEnv, ConfigKeyMetadata> = {
       "Maximum accounted bytes retained by the compiled resource-schema cache (canonical form plus parsed copy plus overhead per entry).",
     notes:
       "Hard ceiling of 64 MiB. Schemas whose accounted cost exceeds the bound are validated but not cached."
+  },
+  DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS: {
+    owner: "api, worker",
+    sensitivity: "non-secret",
+    section: "data",
+    description:
+      "Default database statement timeout in milliseconds applied to all database workloads (API, worker, maintenance) unless overridden.",
+    notes: "Statements exceeding this timeout are canceled by PostgreSQL; the connection is released back to the pool."
+  },
+  DATABASE_STATEMENT_TIMEOUT_API_MS: {
+    owner: "api",
+    sensitivity: "non-secret",
+    section: "data",
+    description:
+      "Database statement timeout in milliseconds for API transactions. Overrides DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS for API workloads.",
+    notes: "API timeouts roll back transactions and release connections. See DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS."
+  },
+  DATABASE_STATEMENT_TIMEOUT_WORKER_MS: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "data",
+    description:
+      "Database statement timeout in milliseconds for worker transactions. Overrides DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS for worker workloads.",
+    notes: "Worker timeouts fail closed: the job is retried or dead-lettered depending on the worker's retry policy."
+  },
+  DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS: {
+    owner: "api, worker",
+    sensitivity: "non-secret",
+    section: "data",
+    description:
+      "Database statement timeout in milliseconds for maintenance transactions (outbox cleanup, retention, migrations).",
+    notes: "Maintenance operations are idempotent and can be safely retried after a timeout."
   },
   SCHEMA_CACHE_TTL_MS: {
     owner: "api",
@@ -669,6 +714,14 @@ export type AppConfig = {
   moderation: {
     /** Reviewer credential; undefined disables reviewer HTTP actions (fail closed). */
     reviewerToken: string | undefined;
+  };
+  database: {
+    statementTimeoutMs: {
+      default: number;
+      api?: number;
+      worker?: number;
+      maintenance?: number;
+    };
   };
   features: {
     uptoScheme: boolean;
@@ -818,6 +871,20 @@ export function loadConfig(
     },
     moderation: {
       reviewerToken: env.MODERATION_REVIEWER_TOKEN
+    },
+    database: {
+      statementTimeoutMs: {
+        default: env.DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS,
+        ...(env.DATABASE_STATEMENT_TIMEOUT_API_MS === undefined
+          ? {}
+          : { api: env.DATABASE_STATEMENT_TIMEOUT_API_MS }),
+        ...(env.DATABASE_STATEMENT_TIMEOUT_WORKER_MS === undefined
+          ? {}
+          : { worker: env.DATABASE_STATEMENT_TIMEOUT_WORKER_MS }),
+        ...(env.DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS === undefined
+          ? {}
+          : { maintenance: env.DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS })
+      }
     },
     features: {
       uptoScheme: env.ENABLE_UPTO_SCHEME,

@@ -11,6 +11,15 @@ if (!existsSync(schemaPath)) {
 
 process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/lumenbazaar";
 
+// Prisma CLI commands are maintenance operations. Apply a bounded statement
+// timeout so a pathological migration or validation query cannot exhaust the
+// connection pool. The `options` connection parameter sets statement_timeout
+// server-side for the duration of the prisma CLI process.
+if (!process.env.DATABASE_URL.includes("statement_timeout")) {
+  const separator = process.env.DATABASE_URL.includes("?") ? "&" : "?";
+  process.env.DATABASE_URL += `${separator}options=-c%20statement_timeout%3D30000`;
+}
+
 const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 
 const result = spawnSync(pnpmCommand, ["exec", "prisma", command, "--schema", schemaPath], {

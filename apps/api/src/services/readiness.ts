@@ -2,7 +2,7 @@ import { Redis } from "ioredis";
 
 import {
   type AppConfig,
-  createPrismaClient,
+  createPrismaClientForWorkload,
   listConfiguredNetworks,
   localIssuerPublicKey
 } from "@lumenbazaar/shared";
@@ -239,7 +239,7 @@ export function createRuntimeReadinessProbes(
           }
         }),
     async database() {
-      const client = createPrismaClient(config.databaseUrl);
+      const client = createPrismaClientForWorkload(config.databaseUrl, config, "maintenance");
       try {
         await client.$queryRawUnsafe("SELECT 1");
       } finally {
@@ -281,7 +281,7 @@ export function createRuntimeReadinessProbes(
       }
     },
     async migrations() {
-      const client = createPrismaClient(config.databaseUrl);
+      const client = createPrismaClientForWorkload(config.databaseUrl, config, "maintenance");
       try {
         const rows = await client.$queryRawUnsafe<
           Array<{

@@ -12,8 +12,7 @@ import {
   startTraceSpan,
   type SellerStatusResolver,
   validateJobEnvelope
-} from "@lumenbazaar/shared";
-import { settlementReconciliationJobId } from "@lumenbazaar/stellar-payments";
+} from "@lumenbazaar/shared";import { settlementReconciliationJobId } from "@lumenbazaar/stellar-payments";
 import { createBullMqConnection, createBullMqQueue, queueNames, type QueueName } from "./queues.js";
 import { quarantineInvalidJob, handleQuarantineJob } from "./quarantine.js";
 import { handleNetworkHealth, type NetworkHealthJobData } from "./workers/networkHealth.js";
@@ -484,6 +483,9 @@ export type WorkerAppOptions = {
 
 export function createWorkerApp(options: WorkerAppOptions = {}) {
   const config = options.config ?? loadConfig();
+  // Pre-initialize the shared Prisma client with statement timeout so all
+  // workers use a bounded statement deadline from the first query onward.
+  getPrismaClient(config);
   const backend =
     options.backend ??
     (config.nodeEnv === "production" && config.lumenEnv !== "local"

@@ -18,6 +18,7 @@ export * from "./pagination.js";
 export * from "./searchLimits.js";
 export * from "./freshness.js";
 export * from "./db/client.js";
+export * from "./db/statementTimeout.js";
 export * from "./db/transactionRetry.js";
 export * from "./db/outbox.js";
 export * from "./retentionPolicy.js";

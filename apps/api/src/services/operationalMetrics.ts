@@ -1,8 +1,7 @@
-import { PrismaClient } from "@prisma/client";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
-import { type AppConfig } from "@lumenbazaar/shared";
+import { createPrismaClientForWorkload, type AppConfig } from "@lumenbazaar/shared";
 
 import { knownQueues, type MetricsService } from "./metrics.js";
 
@@ -24,7 +23,7 @@ export function createOperationalMetricsRefresher(
     return { close: async () => undefined, refresh: async () => undefined };
   }
 
-  const db = new PrismaClient({ datasources: { db: { url: config.databaseUrl } } });
+  const db = createPrismaClientForWorkload(config.databaseUrl, config, "maintenance");
   const redis = new Redis(config.redisUrl, {
     connectTimeout: 5_000,
     enableOfflineQueue: false,

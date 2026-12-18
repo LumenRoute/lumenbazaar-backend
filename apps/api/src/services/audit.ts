@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient, type Prisma } from "@prisma/client";
 
 import {
+  createPrismaClientForWorkload,
   getCorrelationId,
   redactSensitiveText,
   type AppConfig,
@@ -147,7 +148,7 @@ export function createRuntimeAuditLog(config: AppConfig) {
     };
   }
 
-  const db = new PrismaClient({ datasources: { db: { url: config.databaseUrl } } });
+  const db = createPrismaClientForWorkload(config.databaseUrl, config, "api");
   return {
     service: new AuditLogService(new PrismaAuditLogStore(db)),
     close: async () => db.$disconnect()
