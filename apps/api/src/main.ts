@@ -1,5 +1,5 @@
 import { buildApiApp } from "./app.js";
-import { loadConfig } from "@lumenbazaar/shared";
+import { installGracefulShutdown, loadConfig } from "@lumenbazaar/shared";
 import {
   createEventStreamSigningSecretProbe,
   createFacilitatorSignerSecretProbe,
@@ -67,3 +67,4 @@ const app = buildApiApp({
 });
 
 await app.listen({ host: config.api.host, port: config.api.port });
+installGracefulShutdown("api", () => app.close());
