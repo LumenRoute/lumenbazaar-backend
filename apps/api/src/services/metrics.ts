@@ -1,10 +1,13 @@
 import { Counter, Gauge, Histogram, Registry } from "prom-client";
 
 import {
+  getDatabasePoolTimeoutCount,
+  getPrismaPoolMetrics,
   getTransactionRetryMetrics,
   type SchemaCacheEvent,
   type SchemaCacheMetrics
 } from "@lumenbazaar/shared";
+import { formatDatabasePoolMetrics } from "./databasePoolMetrics.js";
 
 export const knownQueues = [
   "settlement-confirmation",
@@ -70,6 +73,17 @@ type SettlementStats = {
 
 export function createMetricsService(): MetricsService {
   const registry = new Registry();
+  let lastPoolTimeoutCount = 0;
+  const poolTimeouts = new Counter({
+    name: "lumenbazaar_db_pool_timeouts_total",
+    help: "Database operations that timed out waiting for a pool connection.",
+    registers: [registry]
+  });
+  const poolMetricsAvailable = new Gauge({
+    name: "lumenbazaar_db_pool_metrics_available",
+    help: "Whether database pool metrics were available at the last scrape.",
+    registers: [registry]
+  });
   const settlementStats = new Map<string, SettlementStats>();
   const uptime = new Gauge({
     name: "lumenbazaar_api_uptime_seconds",
@@ -236,13 +250,24 @@ export function createMetricsService(): MetricsService {
   return {
     async collect() {
       uptime.set(process.uptime());
+      const timeoutCount = getDatabasePoolTimeoutCount();
+      poolTimeouts.inc(Math.max(0, timeoutCount - lastPoolTimeoutCount));
+      lastPoolTimeoutCount = timeoutCount;
+      let poolMetrics = "";
+      try {
+        const raw = await getPrismaPoolMetrics();
+        if (raw !== undefined) poolMetrics = formatDatabasePoolMetrics(raw);
+      } catch {
+        // Metrics collection must not interrupt the rest of the scrape.
+      }
+      poolMetricsAvailable.set(poolMetrics.length > 0 ? 1 : 0);
       for (const metric of getTransactionRetryMetrics()) {
         transactionRetries.set(
           { operation: metric.operation, conflict: metric.conflict, outcome: metric.outcome },
           metric.count
         );
       }
-      return registry.metrics();
+      return (await registry.metrics()) + poolMetrics;
     },
     observeVerifyLatency(network, durationMs) {
       verifyLatency.observe({ network: safeNetwork(network) }, toSeconds(durationMs));
