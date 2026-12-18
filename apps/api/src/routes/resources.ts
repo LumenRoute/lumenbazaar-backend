@@ -3,9 +3,17 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { type FastifyInstance, type FastifyRequest } from "fastify";
 import { z } from "zod";
 
-import { LumenError, type SellerApiKeyPrincipal } from "@lumenbazaar/shared";
+import {
+  type CursorBindingContext,
+  LumenError,
+  type PrivilegedReasonInput,
+  type SellerApiKeyPrincipal,
+  type SignedCursorCodec
+} from "@lumenbazaar/shared";
 
 import { applyPrivateNoStore, sendConditionalGet } from "../http/conditional.js";
+import { createApiCursorCodec, sealRouteCursor, unsealRouteCursor } from "../http/cursors.js";
+import { getFullRequestUrl, setLinkHeader } from "../http/linkHeaders.js";
 import { parseBody, parseIfMatchHeader, parseParams, parseQuery } from "../http/validation.js";
 import {
   type ModerationActor,
@@ -24,12 +32,47 @@ export type ResourceRouteOptions = {
    * closed, and a seller API key never substitutes for it.
    */
   reviewerToken?: string | undefined;
+  cursorCodec?: SignedCursorCodec;
 };
 
 export function registerResourceRoutes(app: FastifyInstance, options: ResourceRouteOptions) {
-  app.get("/v1/resources", async (request, reply) =>
-    sendConditionalGet(request, reply, await options.resourceService.listResources(request.query))
-  );
+  const cursorCodec = options.cursorCodec ?? createApiCursorCodec();
+
+  app.get("/v1/resources", async (request, reply) => {
+    const rawQuery =
+      request.query !== null && typeof request.query === "object" && !Array.isArray(request.query)
+        ? (request.query as Record<string, unknown>)
+        : {};
+    const binding: CursorBindingContext = {
+      endpoint: "/v1/resources",
+      filters: {
+        sellerId: rawQuery.sellerId,
+        network: rawQuery.network,
+        asset: rawQuery.asset,
+        type: rawQuery.type,
+        status: rawQuery.status,
+        minPrice: rawQuery.minPrice,
+        maxPrice: rawQuery.maxPrice,
+        extension: rawQuery.extension
+      },
+      sort: "createdAt:asc,id:asc"
+    };
+    const innerCursor = unsealRouteCursor(cursorCodec, rawQuery.cursor, binding);
+    const serviceInput =
+      innerCursor === undefined ? rawQuery : { ...rawQuery, cursor: innerCursor };
+    const result = await options.resourceService.listResources(serviceInput);
+    const response = {
+      ...result,
+      nextCursor: sealRouteCursor(cursorCodec, result.nextCursor, binding)
+    };
+    // Set RFC 5988 Link header for cursor-based pagination
+    setLinkHeader(reply, {
+      requestUrl: getFullRequestUrl(request),
+      nextCursor: response.nextCursor,
+      previousCursor: null // listResources doesn't track previousCursor yet
+    });
+    return sendConditionalGet(request, reply, response);
+  });
 
   app.post("/v1/resources", async (request) =>
     options.resourceService.createResource(
@@ -67,7 +110,8 @@ export function registerResourceRoutes(app: FastifyInstance, options: ResourceRo
   app.delete("/v1/resources/:id", async (request) => {
     const params = parseParams(request, z.object({ id: z.string().min(1) }));
     return options.resourceService.deleteResource(params.id, getSellerContext(request), {
-      expectedVersion: parseIfMatchHeader(request)
+      expectedVersion: parseIfMatchHeader(request),
+      reason: parseReason(request)
     });
   });
 
@@ -89,22 +133,28 @@ export function registerResourceRoutes(app: FastifyInstance, options: ResourceRo
   });
 
   app.post("/v1/resources/:id/rollback", async (request) => {
-    const params = parseParams(
+    const params = parseParams(request, z.object({ id: z.string().min(1) }));
+    const body = parseBody(
       request,
-      z.object({ id: z.string().min(1), version: z.coerce.number().int().positive() })
+      z.object({
+        version: z.number().int().positive(),
+        reasonCode: z.string().optional(),
+        reasonNote: z.string().nullable().optional()
+      })
     );
     return options.resourceService.rollbackResource(
       params.id,
-      params.version,
+      body.version,
       getSellerContext(request),
-      { expectedVersion: parseIfMatchHeader(request) }
+      { expectedVersion: parseIfMatchHeader(request), reason: body }
     );
   });
 
   app.post("/v1/resources/:id/restore", async (request) => {
     const params = parseParams(request, z.object({ id: z.string().min(1) }));
     return options.resourceService.restoreResource(params.id, getSellerContext(request), {
-      expectedVersion: parseIfMatchHeader(request)
+      expectedVersion: parseIfMatchHeader(request),
+      reason: parseReason(request)
     });
   });
 
@@ -205,6 +255,32 @@ export function registerResourceRoutes(app: FastifyInstance, options: ResourceRo
     applyPrivateNoStore(reply);
     return options.resourceService.listResources({ ...query, sellerId: params.sellerId });
   });
+}
+
+const reasonBodySchema = z.object({
+  reasonCode: z.string().optional(),
+  reasonNote: z.string().nullable().optional()
+});
+
+/**
+ * Privileged-mutation reason for body-optional routes (DELETE, restore):
+ * `reasonCode`/`reasonNote` in the JSON body, or the `x-reason-code` /
+ * `x-reason-note` headers for clients that cannot send a DELETE body.
+ * Validation against the operation allowlist happens in the service.
+ */
+function parseReason(request: FastifyRequest): PrivilegedReasonInput {
+  const body = request.body !== null && typeof request.body === "object" ? request.body : undefined;
+  if (body !== undefined) {
+    const parsed = reasonBodySchema.parse(body);
+    if (parsed.reasonCode !== undefined || parsed.reasonNote !== undefined) {
+      return parsed;
+    }
+  }
+  const header = (name: string) => {
+    const value = request.headers[name];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  return { reasonCode: header("x-reason-code"), reasonNote: header("x-reason-note") };
 }
 
 function getSellerContext(

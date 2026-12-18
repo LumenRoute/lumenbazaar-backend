@@ -30,6 +30,7 @@ model Seller {
   webhookEndpoints            WebhookEndpoint[]
   webhookEvents               WebhookEvent[]
   apiKeys                     SellerApiKey[]
+  apiKeyUsage                 SellerApiKeyUsage[]
 
   @@index([domain])
   @@index([status])
@@ -448,20 +449,27 @@ model RateLimitEvent {
 }
 
 model AuditLog {
-  id            String   @id @default(cuid())
-  correlationId String? @db.VarChar(64)
-  actorType     String
-  actorId       String?
-  action        String
-  targetType    String
-  targetId      String?
-  metadata      Json
-  createdAt     DateTime @default(now())
+  id               String   @id @default(cuid())
+  correlationId    String?  @db.VarChar(64)
+  actorType        String
+  actorId          String?
+  action           String
+  targetType       String
+  targetId         String?
+  metadata         Json
+  sequenceNumber   BigInt   @unique @default(autoincrement())
+  digestVersion    Int      @default(1)
+  recordHash       String   @unique // SHA-256 of canonical record digest
+  chainHash        String   @unique // SHA-256 of (record + predecessor + sequence)
+  predecessorHash  String   // Link to previous chainHash (or "GENESIS")
+  createdAt        DateTime @default(now())
 
   @@index([actorType, actorId])
   @@index([targetType, targetId])
   @@index([action, createdAt])
   @@index([correlationId])
+  @@index([sequenceNumber])
+  @@index([createdAt, sequenceNumber]) // For chain verification queries
 }
 
 model OperatorConfig {
@@ -622,6 +630,7 @@ model PrivilegedMutationAudit {
   targetId String
   targetType String
   reason String
+  reasonNote String? @db.VarChar(500)
   correlationId String
   outcome String
   previousHash String
@@ -645,6 +654,12 @@ model PaymentStateTransitionAudit {
   @@index([correlationId])
   @@index([priorStatus, nextStatus])
   @@index([timestamp])
+}
+
+model CatalogVersion {
+  id        String   @id
+  version   BigInt   @default(0)
+  updatedAt DateTime @updatedAt
 }
 
 // Moderation appeal lifecycle (issue #149). A seller may appeal a
@@ -696,4 +711,28 @@ model ResourceModerationAppealTransition {
 
   @@unique([appealId, idempotencyKey])
   @@index([appealId, createdAt])
+}
+
+// Tracks the lifecycle of a full catalog reindex run. At most one run may be
+// in the "running" state at a time (enforced by a partial unique index in the
+// migration). Cursor is updated after each committed batch so a restarted
+// worker resumes from the last checkpoint rather than starting over.
+// leaseExpiresAt is used to detect stale (crashed) runs for takeover.
+model CatalogReindexRun {
+  id              String    @id @default(cuid())
+  status          String    @default("running") // running, completed, failed, cancelled
+  cursor          String?   // Last resource id committed; null means start-of-catalog
+  indexedCount    Int       @default(0)
+  failedCount     Int       @default(0)
+  batchSize       Int       @default(50)
+  workerId        String    // Identity of the worker instance holding the lease
+  leaseExpiresAt  DateTime  // Heartbeat deadline; stale if now > leaseExpiresAt
+  cancelledAt     DateTime?
+  cancelledBy     String?   // Actor that requested cancellation
+  completedAt     DateTime?
+  startedAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status, leaseExpiresAt]) // Stale-lease queries
+  @@index([startedAt])
 }

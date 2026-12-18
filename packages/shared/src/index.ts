@@ -29,11 +29,15 @@ export * from "./sellerDomainVerification.js";
 export * from "./webhooks.js";
 export * from "./schemas.js";
 export * from "./validation.js";
+export * from "./lineage.js";
 export * from "./ssrfProtection.js";
 
 export * from "./resourceUrl.js";
 export * from "./resourceFingerprint.js";
 export * from "./db/privilegedAudit.js";
+export * from "./privilegedReason.js";
 export * from "./restorationPolicy.js";
 export * from "./compressionPolicy.js";
 export * from "./compiledSchemaCache.js";
+export * from "./audit/auditDigest.js";
+export * from "./audit/auditChainVerification.js";

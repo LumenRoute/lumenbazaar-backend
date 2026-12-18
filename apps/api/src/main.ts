@@ -1,5 +1,5 @@
 import { buildApiApp } from "./app.js";
-import { loadConfig } from "@lumenbazaar/shared";
+import { loadConfig, resolveStatementTimeoutMs } from "@lumenbazaar/shared";
 import {
   createEventStreamSigningSecretProbe,
   createFacilitatorSignerSecretProbe,
@@ -10,6 +10,19 @@ import {
 } from "@lumenbazaar/stellar-payments";
 
 const config = loadConfig();
+// Validate workload-specific statement timeouts at startup (fail closed on
+// invalid values) and emit non-secret effective deadlines for observability.
+const effectiveStatementTimeouts = {
+  api: resolveStatementTimeoutMs(config.database.statementTimeoutMs, "api"),
+  worker: resolveStatementTimeoutMs(config.database.statementTimeoutMs, "worker"),
+  maintenance: resolveStatementTimeoutMs(config.database.statementTimeoutMs, "maintenance")
+};
+console.log(
+  JSON.stringify({
+    event: "api.database_statement_timeouts",
+    databaseStatementTimeoutMs: effectiveStatementTimeouts
+  })
+);
 
 // The KMS runtime provider factory fails closed (throws) when a KMS adapter
 // is configured but not wired. Treat that as a failed secret-provider check

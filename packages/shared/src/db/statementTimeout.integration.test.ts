@@ -3,13 +3,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   DatabaseStatementTimeoutError,
   classifyStatementTimeoutError,
-  createPrismaClient,
+  createStatementTimeoutPrismaClient,
   getSlowQueryMetrics,
   getStatementTimeoutMetrics,
   recordSlowQuery,
   recordStatementTimeout,
   resetStatementTimeoutMetrics,
   resolveStatementTimeoutMs,
+  runTransactionWithStatementTimeout,
+  runWithStatementTimeout,
   statementTimeoutReasons
 } from "./statementTimeout.js";
 
@@ -21,47 +23,69 @@ describePostgres("statement timeout enforcement", () => {
     resetStatementTimeoutMetrics();
   });
 
-  it("cancels statements that exceed the configured timeout", async () => {
-    const client = createPrismaClient(databaseUrl!, {
-      statementTimeoutMs: 100,
-      operationLabel: "test.short_timeout",
+  it("enforces API workload statement timeout directly on raw queries via connection options", async () => {
+    const client = createStatementTimeoutPrismaClient(databaseUrl!, {
+      timeoutMs: 100,
+      operationLabel: "api",
       workload: "api"
     });
 
     try {
-      await expect(
-        runWithStatementTimeout(
-          client,
-          100,
-          "test.short_timeout",
-          "api",
-          () => client.$queryRawUnsafe("SELECT pg_sleep(10)")
-        )
-      ).rejects.toThrow(DatabaseStatementTimeoutError);
+      await expect(client.$queryRawUnsafe("SELECT pg_sleep(10)")).rejects.toMatchObject({
+        name: "DatabaseStatementTimeoutError",
+        operation: "api.raw_query",
+        workload: "api",
+        reason: statementTimeoutReasons.statement_timeout
+      });
     } finally {
       await client.$disconnect();
     }
   });
 
-  it("rolls back transactions on statement timeout", async () => {
-    const client = createPrismaClient(databaseUrl!, {
-      statementTimeoutMs: 100,
-      operationLabel: "test.tx_timeout",
+  it("enforces worker workload statement timeout and releases connection for subsequent queries", async () => {
+    const client = createStatementTimeoutPrismaClient(databaseUrl!, {
+      timeoutMs: 100,
+      operationLabel: "worker",
+      workload: "worker"
+    });
+
+    try {
+      await expect(
+        runWithStatementTimeout(client, 100, "worker.short_timeout", "worker", () =>
+          client.$queryRawUnsafe("SELECT pg_sleep(10)")
+        )
+      ).rejects.toThrow(DatabaseStatementTimeoutError);
+
+      // Connection must remain healthy and usable after timeout cancellation.
+      const rows = await client.$queryRawUnsafe<Array<{ ok: number }>>("SELECT 1 AS ok");
+      expect(rows[0]?.ok).toBe(1);
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it("rolls back transactions on statement timeout and leaves no uncommitted state", async () => {
+    const client = createStatementTimeoutPrismaClient(databaseUrl!, {
+      timeoutMs: 5_000,
+      operationLabel: "api",
       workload: "api"
     });
 
     try {
       await expect(
-        runTransactionWithStatementTimeout(
-          client,
-          100,
-          "test.tx_timeout",
-          "api",
-          async (tx) => {
-            await tx.$queryRawUnsafe("SELECT pg_sleep(10)");
-          }
-        )
+        runTransactionWithStatementTimeout(client, 100, "test.tx_timeout", "api", async (tx) => {
+          await tx.$executeRawUnsafe(
+            "CREATE TEMP TABLE timeout_rollback_check (id INT) ON COMMIT DROP"
+          );
+          await tx.$executeRawUnsafe("INSERT INTO timeout_rollback_check VALUES (1)");
+          await tx.$queryRawUnsafe("SELECT pg_sleep(10)");
+        })
       ).rejects.toThrow(DatabaseStatementTimeoutError);
+
+      // Verify connection is released and usable with original timeout restored.
+      const result =
+        await client.$queryRawUnsafe<Array<{ timeout: string }>>("SHOW statement_timeout");
+      expect(result[0]?.timeout).toBe("5s");
     } finally {
       await client.$disconnect();
     }
@@ -147,8 +171,8 @@ describe("resolve statement timeout config", () => {
   });
 
   it("falls back to default when override is missing", () => {
-    expect(
-      resolveStatementTimeoutMs(config.database.statementTimeoutMs, "maintenance")
-    ).toBe(10_000);
+    expect(resolveStatementTimeoutMs(config.database.statementTimeoutMs, "maintenance")).toBe(
+      10_000
+    );
   });
 });

@@ -1,6 +1,10 @@
 import { type Job } from "bullmq";
 
-import { getPrismaClient, cleanupDeliveredOutboxEvents, type AppConfig } from "@lumenbazaar/shared";
+import {
+  getMaintenancePrismaClient,
+  cleanupDeliveredOutboxEvents,
+  type AppConfig
+} from "@lumenbazaar/shared";
 import { type PrismaClient } from "@prisma/client";
 
 /**
@@ -25,7 +29,7 @@ export async function handleOutboxCleanup(
     db?: PrismaClient;
   } = {}
 ) {
-  const db = dependencies.db ?? getPrismaClient();
+  const db = dependencies.db ?? getMaintenancePrismaClient(config);
   const retentionDays = job.data.retentionDays ?? DEFAULT_RETENTION_DAYS;
 
   try {

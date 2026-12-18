@@ -45,6 +45,24 @@ export type MetricsService = {
   ) => void;
   setStuckSettlements: (network: string, count: number) => void;
   setReconciliationBacklog: (network: string, count: number) => void;
+  /**
+   * Record worker clock skew measurement against ledger time (issue #221).
+   * Positive skew: worker ahead of ledger; negative: worker behind.
+   * null: measurement unavailable (transient source failure).
+   * Status codes are bounded: "unknown", "positive", "negative", "nominal".
+   */
+  recordClockSkew: (network: string, skewMs: number | null, status: string) => void;
+  /**
+   * Record clock skew measurement as histogram (absolute milliseconds).
+   * Useful for dashboard percentiles and SLO tracking.
+   * Omitted when skew is null/unknown.
+   */
+  observeClockSkewAbsolute: (network: string, absoluteSkewMs: number) => void;
+  /**
+   * Update clock skew alert state gauge.
+   * 1 = alert active (threshold exceeded); 0 = alert inactive (normal).
+   */
+  setClockSkewAlert: (network: string, active: boolean) => void;
 };
 
 type SettlementStats = {
@@ -184,15 +202,53 @@ export function createMetricsService(): MetricsService {
     buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5],
     registers: [registry]
   });
-  const statementTimeouts = new Counter({
+  // Mirrors the shared statement-timeout counters at collect time (same pattern
+  // as transactionRetries) so repeated scrapes never double-count cumulative totals.
+  const statementTimeouts = new Gauge({
     name: "lumenbazaar_db_statement_timeouts_total",
     help: "Database statement timeouts by bounded operation, workload, and reason.",
     labelNames: ["operation", "workload", "reason"] as const,
     registers: [registry]
   });
+  // Tracks how many slow-query samples were already exported per bounded label
+  // pair so repeated scrapes only observe newly recorded slow queries.
+  const exportedSlowQueryCounts = new Map<string, number>();
+
+  /**
+   * Clock skew monitoring (issue #221).
+   * Measures wall-clock skew against Stellar ledger close time.
+   * Positive = worker ahead; negative = worker behind; null reported as "unknown" status.
+   */
+  const clockSkewStatus = new Gauge({
+    name: "lumenbazaar_worker_clock_skew_status",
+    help: "Worker clock skew status against ledger time (bounded: unknown, positive, negative, nominal).",
+    labelNames: ["network", "status"] as const,
+    registers: [registry]
+  });
+
+  const clockSkewAbsolute = new Histogram({
+    name: "lumenbazaar_worker_clock_skew_absolute_ms",
+    help: "Absolute value of worker clock skew in milliseconds (omitted when skew unknown).",
+    labelNames: ["network"] as const,
+    buckets: [100, 500, 1000, 5000, 10000, 30000, 60000, 300000],
+    registers: [registry]
+  });
+
+  const clockSkewAlert = new Gauge({
+    name: "lumenbazaar_worker_clock_skew_alert_active",
+    help: "Clock skew alert active (1 = threshold exceeded, 0 = normal) by network.",
+    labelNames: ["network"] as const,
+    registers: [registry]
+  });
 
   for (const queue of knownQueues) {
     queueDepth.set({ queue }, 0);
+  }
+  for (const network of ["stellar:testnet", "stellar:pubnet"]) {
+    for (const status of ["unknown", "positive", "negative", "nominal"]) {
+      clockSkewStatus.set({ network, status }, 0);
+    }
+    clockSkewAlert.set({ network }, 0);
   }
   schemaCacheEntries.set(0);
   schemaCacheBytes.set(0);
@@ -207,13 +263,19 @@ export function createMetricsService(): MetricsService {
         );
       }
       for (const metric of getSlowQueryMetrics()) {
-        slowQueryDuration.observe(
-          { operation: metric.operation, workload: metric.workload },
-          metric.durationMs / 1000
-        );
+        const key = `${metric.operation}|${metric.workload}`;
+        const previousCount = exportedSlowQueryCounts.get(key) ?? 0;
+        const delta = metric.count < previousCount ? metric.count : metric.count - previousCount;
+        for (let i = 0; i < delta; i += 1) {
+          slowQueryDuration.observe(
+            { operation: metric.operation, workload: metric.workload },
+            metric.durationMs / 1000
+          );
+        }
+        exportedSlowQueryCounts.set(key, metric.count);
       }
       for (const metric of getStatementTimeoutMetrics()) {
-        statementTimeouts.inc(
+        statementTimeouts.set(
           { operation: metric.operation, workload: metric.workload, reason: metric.reason },
           metric.count
         );
@@ -279,10 +341,28 @@ export function createMetricsService(): MetricsService {
     },
     setReconciliationBacklog(network, count) {
       reconciliationBacklog.set({ network: safeNetwork(network) }, Math.max(0, count));
+    },
+    recordClockSkew(network, skewMs, status) {
+      const boundedNetwork = safeNetwork(network);
+      const boundedStatus = ["unknown", "positive", "negative", "nominal"].includes(status)
+        ? status
+        : "unknown";
+      // Set all statuses to 0 first, then set the current one to 1
+      for (const s of ["unknown", "positive", "negative", "nominal"]) {
+        clockSkewStatus.set({ network: boundedNetwork, status: s }, s === boundedStatus ? 1 : 0);
+      }
+    },
+    observeClockSkewAbsolute(network, absoluteSkewMs) {
+      clockSkewAbsolute.observe(
+        { network: safeNetwork(network) },
+        Math.max(0, absoluteSkewMs)
+      );
+    },
+    setClockSkewAlert(network, active) {
+      clockSkewAlert.set({ network: safeNetwork(network) }, active ? 1 : 0);
     }
   };
 }
-
 function toSeconds(durationMs: number) {
   return durationMs / 1000;
 }

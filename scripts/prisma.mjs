@@ -1,5 +1,46 @@
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { URL } from "node:url";
+
+const DEFAULT_MAINTENANCE_STATEMENT_TIMEOUT_MS = 30_000;
+const MAX_STATEMENT_TIMEOUT_MS = 2_147_483_647;
+
+function resolveMaintenanceTimeoutMs(env = process.env) {
+  const raw =
+    env.DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS ?? env.DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS;
+  if (raw === undefined || raw.trim() === "") {
+    return DEFAULT_MAINTENANCE_STATEMENT_TIMEOUT_MS;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > MAX_STATEMENT_TIMEOUT_MS) {
+    throw new RangeError(
+      `Statement timeout must be an integer between 1 and ${MAX_STATEMENT_TIMEOUT_MS} ms; received ${String(raw)}.`
+    );
+  }
+  return parsed;
+}
+
+function applyStatementTimeoutOption(databaseUrl, timeoutMs) {
+  const parsed = new URL(databaseUrl);
+  const existingOptions = (parsed.searchParams.get("options") ?? "").trim();
+  const tokens = existingOptions === "" ? [] : existingOptions.split(/\s+/);
+  const preserved = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    const next = tokens[i + 1];
+    if (token === "-c" && typeof next === "string" && /^statement_timeout=/i.test(next)) {
+      i += 1;
+      continue;
+    }
+    if (/^-c\s*statement_timeout=/i.test(token)) {
+      continue;
+    }
+    preserved.push(token);
+  }
+  preserved.push("-c", `statement_timeout=${timeoutMs}`);
+  parsed.searchParams.set("options", preserved.join(" "));
+  return parsed.toString();
+}
 
 const schemaPath = "prisma/schema.prisma";
 const command = process.argv[2] ?? "validate";
@@ -12,13 +53,13 @@ if (!existsSync(schemaPath)) {
 process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/lumenbazaar";
 
 // Prisma CLI commands are maintenance operations. Apply a bounded statement
-// timeout so a pathological migration or validation query cannot exhaust the
-// connection pool. The `options` connection parameter sets statement_timeout
-// server-side for the duration of the prisma CLI process.
-if (!process.env.DATABASE_URL.includes("statement_timeout")) {
-  const separator = process.env.DATABASE_URL.includes("?") ? "&" : "?";
-  process.env.DATABASE_URL += `${separator}options=-c%20statement_timeout%3D30000`;
-}
+// timeout via PostgreSQL's `options` connection parameter so a pathological
+// migration or validation query cannot exhaust the connection pool.
+const maintenanceTimeoutMs = resolveMaintenanceTimeoutMs(process.env);
+process.env.DATABASE_URL = applyStatementTimeoutOption(
+  process.env.DATABASE_URL,
+  maintenanceTimeoutMs
+);
 
 const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 

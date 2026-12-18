@@ -16,13 +16,53 @@
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync } from "node:fs";
+import { URL } from "node:url";
 
 const execAsync = promisify(exec);
 
 const SCHEMA_PATH = "prisma/schema.prisma";
+const DEFAULT_MAINTENANCE_STATEMENT_TIMEOUT_MS = 30_000;
+const MAX_STATEMENT_TIMEOUT_MS = 2_147_483_647;
 const MAINTENANCE_DB_URL =
   process.env.MAINTENANCE_DB_URL ||
   "postgresql://postgres:postgres@localhost:5432/postgres";
+
+function resolveMaintenanceTimeoutMs(env = process.env) {
+  const raw =
+    env.DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS ?? env.DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS;
+  if (raw === undefined || raw.trim() === "") {
+    return DEFAULT_MAINTENANCE_STATEMENT_TIMEOUT_MS;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > MAX_STATEMENT_TIMEOUT_MS) {
+    throw new RangeError(
+      `Statement timeout must be an integer between 1 and ${MAX_STATEMENT_TIMEOUT_MS} ms; received ${String(raw)}.`
+    );
+  }
+  return parsed;
+}
+
+function applyStatementTimeoutOption(databaseUrl, timeoutMs) {
+  const parsed = new URL(databaseUrl);
+  const existingOptions = (parsed.searchParams.get("options") ?? "").trim();
+  const tokens = existingOptions === "" ? [] : existingOptions.split(/\s+/);
+  const preserved = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    const next = tokens[i + 1];
+    if (token === "-c" && typeof next === "string" && /^statement_timeout=/i.test(next)) {
+      i += 1;
+      continue;
+    }
+    if (/^-c\s*statement_timeout=/i.test(token)) {
+      continue;
+    }
+    preserved.push(token);
+  }
+  preserved.push("-c", `statement_timeout=${timeoutMs}`);
+  parsed.searchParams.set("options", preserved.join(" "));
+  return parsed.toString();
+}
 
 /**
  * Parse PostgreSQL connection URL components
@@ -93,7 +133,9 @@ async function runMigrationsOnDatabase(databaseUrl) {
 
   console.log("Running migrations...");
 
-  const command = `DATABASE_URL="${databaseUrl}" pnpm exec prisma migrate deploy --schema "${SCHEMA_PATH}"`;
+  const maintenanceTimeoutMs = resolveMaintenanceTimeoutMs(process.env);
+  const boundedDatabaseUrl = applyStatementTimeoutOption(databaseUrl, maintenanceTimeoutMs);
+  const command = `DATABASE_URL="${boundedDatabaseUrl}" pnpm exec prisma migrate deploy --schema "${SCHEMA_PATH}"`;
 
   try {
     const { stdout, stderr } = await execAsync(command);

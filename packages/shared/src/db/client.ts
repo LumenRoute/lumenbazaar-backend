@@ -1,15 +1,18 @@
-import type { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
 
 import type { AppConfig } from "../config.js";
 import {
   createStatementTimeoutPrismaClient,
+  readEnvStatementTimeoutMs,
+  resolveStatementTimeoutMs,
   type StatementTimeoutWorkload
 } from "./statementTimeout.js";
 
 let sharedClient: PrismaClient | undefined;
+let sharedMaintenanceClient: PrismaClient | undefined;
 
 export type CreatePrismaClientOptions = {
-  /** Statement timeout in milliseconds. When omitted, no timeout is applied. */
+  /** Statement timeout in milliseconds. Must be a positive integer when provided. */
   statementTimeoutMs?: number;
   /** Bounded operation label for slow-query and timeout metrics. */
   operationLabel?: string;
@@ -25,15 +28,7 @@ export function createPrismaClient(
     return new PrismaClient();
   }
 
-  const baseClient = new PrismaClient({
-    datasources: {
-      db: {
-        url: databaseUrl
-      }
-    }
-  });
-
-  if (options.statementTimeoutMs !== undefined && options.statementTimeoutMs > 0) {
+  if (options.statementTimeoutMs !== undefined) {
     return createStatementTimeoutPrismaClient(databaseUrl, {
       timeoutMs: options.statementTimeoutMs,
       operationLabel: options.operationLabel ?? "unknown",
@@ -41,40 +36,89 @@ export function createPrismaClient(
     });
   }
 
-  return baseClient;
+  return new PrismaClient({
+    datasources: {
+      db: {
+        url: databaseUrl
+      }
+    }
+  });
 }
 
+/**
+ * Return the shared worker Prisma client, configured with the workload-specific
+ * worker statement timeout (`DATABASE_STATEMENT_TIMEOUT_WORKER_MS`, falling back
+ * to `DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS`, then `10000` ms).
+ */
 export function getPrismaClient(config?: AppConfig) {
-  sharedClient ??= createPrismaClient(
-    process.env.DATABASE_URL,
-    config !== undefined
-      ? {
-          statementTimeoutMs: config.database.statementTimeoutMs.default,
-          operationLabel: "worker",
-          workload: "worker"
-        }
-      : undefined
-  );
+  if (sharedClient === undefined) {
+    const workload: StatementTimeoutWorkload = "worker";
+    const statementTimeoutMs =
+      config !== undefined
+        ? resolveStatementTimeoutMs(config.database.statementTimeoutMs, workload)
+        : readEnvStatementTimeoutMs(workload);
+    sharedClient = createPrismaClient(process.env.DATABASE_URL, {
+      statementTimeoutMs,
+      operationLabel: workload,
+      workload
+    });
+  }
   return sharedClient;
 }
 
+/**
+ * Return the shared maintenance Prisma client for worker cleanup/retention jobs,
+ * configured with the workload-specific maintenance statement timeout
+ * (`DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS`, falling back to
+ * `DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS`, then `10000` ms).
+ */
+export function getMaintenancePrismaClient(config?: AppConfig) {
+  if (sharedMaintenanceClient === undefined) {
+    const workload: StatementTimeoutWorkload = "maintenance";
+    const statementTimeoutMs =
+      config !== undefined
+        ? resolveStatementTimeoutMs(config.database.statementTimeoutMs, workload)
+        : readEnvStatementTimeoutMs(workload);
+    sharedMaintenanceClient = createPrismaClient(process.env.DATABASE_URL, {
+      statementTimeoutMs,
+      operationLabel: workload,
+      workload
+    });
+  }
+  return sharedMaintenanceClient;
+}
+
 export async function disconnectPrismaClient() {
-  await sharedClient?.$disconnect();
+  const clients = [sharedClient, sharedMaintenanceClient].filter(
+    (client): client is PrismaClient => client !== undefined
+  );
   sharedClient = undefined;
+  sharedMaintenanceClient = undefined;
+  await Promise.all(clients.map((client) => client.$disconnect()));
 }
 
 /**
  * Lightweight connectivity probe for the database.
  *
- * Opens a short-lived connection, runs `SELECT 1`, then disconnects. Throws on
- * any failure so the caller can classify the outcome (timeout, unavailable,
- * etc.). The raw error is intentionally not enriched here — callers are
- * responsible for redacting error details before surfacing them.
+ * Opens a short-lived connection with a bounded maintenance statement timeout,
+ * runs `SELECT 1`, then disconnects. Throws on any failure so the caller can
+ * classify the outcome (timeout, unavailable, etc.). The raw error is
+ * intentionally not enriched here — callers are responsible for redacting
+ * error details before surfacing them.
  *
  * @param databaseUrl - Overrides the DATABASE_URL env var when provided.
+ * @param statementTimeoutMs - Overrides the maintenance statement timeout (ms).
  */
-export async function probeDatabaseConnection(databaseUrl?: string): Promise<void> {
-  const client = createPrismaClient(databaseUrl);
+export async function probeDatabaseConnection(
+  databaseUrl?: string,
+  statementTimeoutMs?: number
+): Promise<void> {
+  const timeoutMs = statementTimeoutMs ?? readEnvStatementTimeoutMs("maintenance");
+  const client = createPrismaClient(databaseUrl, {
+    statementTimeoutMs: timeoutMs,
+    operationLabel: "db_probe",
+    workload: "maintenance"
+  });
   try {
     await client.$queryRawUnsafe("SELECT 1");
   } finally {

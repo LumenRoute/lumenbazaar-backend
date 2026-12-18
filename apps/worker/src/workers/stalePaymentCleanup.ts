@@ -3,7 +3,7 @@ import { type Job } from "bullmq";
 import { type PrismaClient } from "@prisma/client";
 
 import {
-  getPrismaClient,
+  getMaintenancePrismaClient,
   getGlobalRedactionService,
   type PaymentRetentionPolicy,
   DEFAULT_TESTNET_POLICY
@@ -27,7 +27,7 @@ export type StalePaymentCleanupJobData = {
  */
 export async function handleStalePaymentCleanup(
   job: Job<StalePaymentCleanupJobData>,
-  db: PrismaClient = getPrismaClient(),
+  db: PrismaClient = getMaintenancePrismaClient(),
   policy: PaymentRetentionPolicy = DEFAULT_TESTNET_POLICY
 ) {
   const { action, maxAgeMs } = job.data;
