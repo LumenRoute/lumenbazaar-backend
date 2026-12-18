@@ -3,6 +3,7 @@ import { type Job, type Queue, Worker } from "bullmq";
 import {
   disconnectPrismaClient,
   getPrismaClient,
+  installGracefulShutdown,
   sellerSuspensionFromSeller,
   type AppConfig,
   loadConfig,
@@ -546,20 +547,20 @@ export function createWorkerApp(options: WorkerAppOptions = {}) {
     (config.nodeEnv === "production" && config.lumenEnv !== "local"
       ? new BullMqWorkerBackend(config)
       : new InMemoryWorkerBackend());
-  let shutdownRegistered = false;
+  let disposeShutdown: (() => void) | undefined;
+  let stopping: Promise<void> | undefined;
+  const stop = () => (stopping ??= backend.stop());
 
   return {
     config,
     queueNames,
     async start() {
       await backend.start();
-      registerGracefulShutdownOnce(async () => {
-        await backend.stop();
-      }, shutdownRegistered);
-      shutdownRegistered = true;
+      disposeShutdown ??= installGracefulShutdown("worker", stop);
     },
     async stop() {
-      await backend.stop();
+      disposeShutdown?.();
+      await stop();
     },
     async enqueueTestJob() {
       await backend.enqueue({
@@ -575,17 +576,4 @@ export function createWorkerApp(options: WorkerAppOptions = {}) {
       return backend.processedJobs();
     }
   };
-}
-
-function registerGracefulShutdownOnce(handler: () => Promise<void>, alreadyRegistered: boolean) {
-  if (alreadyRegistered) {
-    return;
-  }
-
-  const shutdown = async () => {
-    await handler();
-  };
-
-  process.once("SIGINT", shutdown);
-  process.once("SIGTERM", shutdown);
 }
