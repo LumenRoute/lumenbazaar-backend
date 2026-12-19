@@ -6,6 +6,7 @@ export * from "./clockSkewMonitor.js";
 export * from "./amounts.js";
 export * from "./addresses.js";
 export * from "./clients.js";
+export * from "./requestDeadline.js";
 export * from "./facilitatorSigner.js";
 export * from "./signingRequestLimits.js";
 export * from "./secretProviderStartupCheck.js";

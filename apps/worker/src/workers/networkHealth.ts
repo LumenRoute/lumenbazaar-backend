@@ -4,6 +4,8 @@ import { getPrismaClient, redactSensitiveText } from "@lumenbazaar/shared";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import {
   createClockSkewMonitor,
+  stellarRequestTimeouts,
+  withStellarDeadline,
   type ClockSkewMonitor,
   type ClockSkewObservation
 } from "@lumenbazaar/stellar-payments";
@@ -41,7 +43,10 @@ export async function handleNetworkHealth(job: Job<NetworkHealthJobData>) {
     const horizonProbe = async (): Promise<ClockSkewObservation | null> => {
       try {
         const horizonClient = new StellarSdk.Horizon.Server(horizonUrl, { allowHttp: false });
-        const ledger = await horizonClient.ledgers().order("desc").limit(1).call();
+        horizonClient.httpClient.defaults.timeout = stellarRequestTimeouts.health;
+        const ledger = await withStellarDeadline("health", () =>
+          horizonClient.ledgers().order("desc").limit(1).call()
+        );
 
         if (ledger && ledger.records && ledger.records.length > 0 && ledger.records[0]) {
           const firstLedger = ledger.records[0] as unknown as Record<string, unknown>;
@@ -66,6 +71,7 @@ export async function handleNetworkHealth(job: Job<NetworkHealthJobData>) {
     const rpcProbe = async (): Promise<ClockSkewObservation | null> => {
       try {
         const response = await fetch(rpcUrl, {
+          signal: AbortSignal.timeout(stellarRequestTimeouts.health),
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -102,7 +108,10 @@ export async function handleNetworkHealth(job: Job<NetworkHealthJobData>) {
     // Check Horizon health
     try {
       const horizonClient = new StellarSdk.Horizon.Server(horizonUrl, { allowHttp: false });
-      const ledger = await horizonClient.ledgers().order("desc").limit(1).call();
+      horizonClient.httpClient.defaults.timeout = stellarRequestTimeouts.health;
+      const ledger = await withStellarDeadline("health", () =>
+        horizonClient.ledgers().order("desc").limit(1).call()
+      );
 
       if (ledger && ledger.records && ledger.records.length > 0 && ledger.records[0]) {
         horizonHealthy = true;
@@ -119,6 +128,7 @@ export async function handleNetworkHealth(job: Job<NetworkHealthJobData>) {
     // Check RPC health (basic connectivity check with validation)
     try {
       const response = await fetch(rpcUrl, {
+        signal: AbortSignal.timeout(stellarRequestTimeouts.health),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
