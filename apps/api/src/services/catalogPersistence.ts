@@ -3,8 +3,9 @@ import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
 import {
-  canonicalResourceUrl,
   appendPrivilegedAudit,
+  canonicalResourceUrl,
+  createPrismaClientForWorkload,
   decodeCursor,
   encodeCursor,
   getTraceparent,
@@ -28,7 +29,6 @@ import {
   type SellerDomain,
   type SellerStatus
 } from "@lumenbazaar/shared";
-
 import {
   InMemoryCatalogEventStore,
   InMemoryResourceIndexingQueue,
@@ -1338,7 +1338,7 @@ export function createCatalogPersistence(config: AppConfig) {
     };
   }
 
-  const db = new PrismaClient({ datasources: { db: { url: config.databaseUrl } } });
+  const db = createPrismaClientForWorkload(config.databaseUrl, config, "api");
   const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
   const queue = new Queue<ResourceIndexingJob>("resource-indexing", { connection: redis });
   // Separate fail-fast client for the discovery cache: unlike the BullMQ

@@ -2,6 +2,7 @@ import { type Job, type Queue, Worker } from "bullmq";
 
 import {
   disconnectPrismaClient,
+  getMaintenancePrismaClient,
   getPrismaClient,
   installGracefulShutdown,
   sellerSuspensionFromSeller,
@@ -534,7 +535,10 @@ export class BullMqWorkerBackend implements WorkerBackend {
               );
               if (payload === null) return; // Job was quarantined
 
-              await handleStalePaymentCleanup(job as Job<StalePaymentCleanupJobData>);
+              await handleStalePaymentCleanup(
+                job as Job<StalePaymentCleanupJobData>,
+                getMaintenancePrismaClient(this.config)
+              );
               this.recordProcessedJob(job, queueNames.stalePaymentCleanup);
             },
             this.metricsService
@@ -727,6 +731,11 @@ export type WorkerAppOptions = {
 
 export function createWorkerApp(options: WorkerAppOptions = {}) {
   const config = options.config ?? loadConfig();
+  // Pre-initialize the shared worker and maintenance Prisma clients with
+  // workload-specific statement timeouts so all workers use bounded deadlines
+  // from the first query onward (and fail closed on invalid timeout config).
+  getPrismaClient(config);
+  getMaintenancePrismaClient(config);
   const backend =
     options.backend ??
     (config.nodeEnv === "production" && config.lumenEnv !== "local"

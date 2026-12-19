@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { disconnectPrismaClient, loadConfig } from "@lumenbazaar/shared";
 
 import { createWorkerApp, InMemoryWorkerBackend } from "./worker.js";
 import { defaultJobOptions, queueNames } from "./queues.js";
@@ -35,5 +36,24 @@ describe("worker foundation", () => {
       }
     ]);
     await app.stop();
+  });
+
+  it("initializes worker and maintenance timeout configuration cleanly", async () => {
+    await disconnectPrismaClient();
+    const config = loadConfig({
+      NODE_ENV: "test",
+      DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS: "10000",
+      DATABASE_STATEMENT_TIMEOUT_WORKER_MS: "25000",
+      DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS: "45000"
+    });
+    const app = createWorkerApp({ config, backend: new InMemoryWorkerBackend() });
+
+    expect(app.config.database.statementTimeoutMs).toEqual({
+      default: 10_000,
+      worker: 25_000,
+      maintenance: 45_000
+    });
+    await app.stop();
+    await disconnectPrismaClient();
   });
 });
