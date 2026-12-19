@@ -116,6 +116,19 @@ export const envSchema = z.object({
   STELLAR_PUBNET_USDC_ISSUER: z.string().min(1).default(localIssuerPublicKey),
   STELLAR_PUBNET_USDC_CONTRACT_ID: optionalNonEmptyStringEnv,
   STELLAR_PUBNET_UPTO_SESSION_CONTRACT_ID: optionalNonEmptyStringEnv,
+  /**
+   * Base network (eip155:8453) USDC configuration.
+   * USDC on Base is the native USD Coin contract on Base Sepolia/Mainnet.
+   * Contract address: 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 (mainnet)
+   * For testnet/development, use a test deployment or mock address.
+   */
+  BASE_USDC_CONTRACT_ADDRESS: optionalNonEmptyStringEnv,
+  /**
+   * Base network RPC URL for transaction broadcasting and verification.
+   * Testnet: https://sepolia.base.org
+   * Mainnet: https://mainnet.base.org
+   */
+  BASE_RPC_URL: z.string().url().optional(),
   FACILITATOR_ACCOUNT: z.string().min(1).default(localIssuerPublicKey),
   FACILITATOR_SIGNER_PROVIDER: z.enum(["disabled", "environment", "kms"]).default("disabled"),
   FACILITATOR_SIGNER_NETWORK: z
@@ -209,7 +222,44 @@ export const envSchema = z.object({
     .int()
     .positive()
     .max(24 * 60 * 60 * 1000)
-    .default(5 * 60 * 1000)
+    .default(5 * 60 * 1000),
+  /**
+   * MCP OAuth: canonical resource URL identifying this MCP server.
+   * Must be https:// in production. Used as the audience claim for OAuth tokens.
+   * Example: https://mcp.example.com/payments
+   * When unset, OAuth validation is disabled.
+   */
+  MCP_OAUTH_RESOURCE_URL: optionalNonEmptyStringEnv,
+  /**
+   * MCP OAuth: issuer URL of the authorization server.
+   * Must match the iss claim in OAuth tokens exactly.
+   * Example: https://auth.example.com
+   * Required when MCP_OAUTH_RESOURCE_URL is set.
+   */
+  MCP_OAUTH_ISSUER_URL: optionalNonEmptyStringEnv,
+  /**
+   * MCP OAuth: JWKS URI for retrieving signing keys.
+   * Example: https://auth.example.com/.well-known/jwks.json
+   * When unset, derived from issuer's OpenID Connect discovery.
+   */
+  MCP_OAUTH_JWKS_URI: optionalNonEmptyStringEnv,
+  /**
+   * MCP OAuth: comma-separated list of required scope names.
+   * Example: read-resources,call-tools
+   * Tokens must have all listed scopes to execute tools.
+   */
+  MCP_OAUTH_SCOPES: z.string().optional().default(""),
+  /**
+   * MCP OAuth: maximum allowed clock skew in seconds for token validation.
+   * Default: 60 seconds. Accounts for small time differences between servers.
+   */
+  MCP_OAUTH_CLOCK_SKEW_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+  /**
+   * MCP OAuth: optional comma-separated scope -> tool mapping for fine-grained authorization.
+   * Format: scope1:tool1,tool2 scope2:tool3
+   * When set, tokens enforce per-tool scopes; otherwise all tools require all scopes.
+   */
+  MCP_OAUTH_TOOL_SCOPES: z.string().optional().default("")
 });
 
 export type RawEnv = z.input<typeof envSchema>;
@@ -663,6 +713,65 @@ export const configKeyMetadata: Record<keyof RawEnv, ConfigKeyMetadata> = {
     section: "api",
     description: "Lifetime in milliseconds of a compiled resource-schema cache entry.",
     notes: "Hits do not extend the lifetime; expired entries are recompiled on next use."
+  },
+  BASE_USDC_CONTRACT_ADDRESS: {
+    owner: "api, stellar-payments",
+    sensitivity: "non-secret",
+    section: "settlement",
+    description: "EVM contract address for USDC on Base (eip155:8453).",
+    defaultDisplay:
+      "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 (official Base mainnet USDC)",
+    notes: "Required for Base/USDC resource discovery and payment verification."
+  },
+  BASE_RPC_URL: {
+    owner: "api, stellar-payments",
+    sensitivity: "non-secret",
+    section: "settlement",
+    description: "JSON-RPC endpoint URL for Base (eip155:8453).",
+    defaultDisplay: "https://mainnet.base.org",
+    notes: "Used for transaction verification and settlement confirmation."
+  },
+  MCP_OAUTH_RESOURCE_URL: {
+    owner: "mcp-server",
+    sensitivity: "non-secret",
+    section: "api",
+    description: "Canonical resource URL for this MCP server (RFC 9728 protected resource).",
+    notes: "Must be https:// in production. When unset, OAuth validation is disabled."
+  },
+  MCP_OAUTH_ISSUER_URL: {
+    owner: "mcp-server",
+    sensitivity: "non-secret",
+    section: "api",
+    description: "Authorization server issuer URL for OAuth token validation.",
+    notes: "Must match the iss claim exactly. Required when MCP_OAUTH_RESOURCE_URL is set."
+  },
+  MCP_OAUTH_JWKS_URI: {
+    owner: "mcp-server",
+    sensitivity: "non-secret",
+    section: "api",
+    description: "JWKS URI for retrieving OAuth signing keys.",
+    notes: "When unset, derived from issuer's OpenID Connect discovery endpoint."
+  },
+  MCP_OAUTH_SCOPES: {
+    owner: "mcp-server",
+    sensitivity: "non-secret",
+    section: "api",
+    description: "Comma-separated list of required OAuth scope names.",
+    notes: "Tokens must contain all listed scopes to execute tools."
+  },
+  MCP_OAUTH_CLOCK_SKEW_SECONDS: {
+    owner: "mcp-server",
+    sensitivity: "non-secret",
+    section: "api",
+    description: "Maximum allowed clock skew in seconds for token validation.",
+    notes: "Defaults to 60 seconds to account for small time differences between servers."
+  },
+  MCP_OAUTH_TOOL_SCOPES: {
+    owner: "mcp-server",
+    sensitivity: "non-secret",
+    section: "api",
+    description: "Optional scope-to-tool mapping for fine-grained authorization.",
+    notes: "Format: scope1:tool1,tool2 scope2:tool3. When unset, all tools require all scopes."
   }
 };
 
@@ -680,6 +789,14 @@ export type AppConfig = {
     toolConcurrency: {
       perClient: number;
       global: number;
+    };
+    oauth?: {
+      resourceUrl: string;
+      issuerUrl: string;
+      jwksUri?: string;
+      requiredScopes: string[];
+      clockSkewSeconds: number;
+      toolScopes: Map<string, Set<string>>;
     };
   };
   databaseUrl: string;
@@ -808,6 +925,23 @@ export function loadConfig(
       ...(env.STELLAR_PUBNET_UPTO_SESSION_CONTRACT_ID === undefined
         ? {}
         : { uptoSessionContractId: env.STELLAR_PUBNET_UPTO_SESSION_CONTRACT_ID })
+    },
+    "eip155:8453": {
+      id: "eip155:8453",
+      displayName: "Base (eip155:8453)",
+      passphrase: "", // EVM chains don't use Stellar passphrases
+      rpcUrl: env.BASE_RPC_URL ?? "https://mainnet.base.org",
+      rpcUrls: [env.BASE_RPC_URL ?? "https://mainnet.base.org"],
+      horizonUrl: "", // EVM chains don't use Horizon
+      assets: [
+        {
+          code: "USDC",
+          issuer: env.BASE_USDC_CONTRACT_ADDRESS || "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          decimals: 6,
+          kind: "usdc",
+          isTestOnly: false
+        }
+      ]
     }
   };
 
@@ -828,7 +962,21 @@ export function loadConfig(
       toolConcurrency: {
         perClient: env.MCP_TOOL_CONCURRENCY_PER_CLIENT,
         global: env.MCP_TOOL_CONCURRENCY_GLOBAL
-      }
+      },
+      ...(env.MCP_OAUTH_RESOURCE_URL === undefined
+        ? {}
+        : {
+            oauth: {
+              resourceUrl: env.MCP_OAUTH_RESOURCE_URL,
+              issuerUrl: env.MCP_OAUTH_ISSUER_URL as string,
+              ...(env.MCP_OAUTH_JWKS_URI === undefined ? {} : { jwksUri: env.MCP_OAUTH_JWKS_URI }),
+              requiredScopes: env.MCP_OAUTH_SCOPES.split(",")
+                .map((s) => s.trim())
+                .filter(Boolean),
+              clockSkewSeconds: env.MCP_OAUTH_CLOCK_SKEW_SECONDS,
+              toolScopes: parseToolScopes(env.MCP_OAUTH_TOOL_SCOPES)
+            }
+          })
     },
     databaseUrl: env.DATABASE_URL,
     redisUrl: env.REDIS_URL,

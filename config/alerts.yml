@@ -1,6 +1,22 @@
 groups:
   - name: lumenbazaar-payment-operations
     rules:
+      - alert: LumenBazaarDatabasePoolWaitHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(lumenbazaar_db_pool_wait_milliseconds_bucket[5m]))) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Database connection acquisition is slow
+          runbook: docs/operations/database-pool.md
+      - alert: LumenBazaarDatabasePoolTimeouts
+        expr: increase(lumenbazaar_db_pool_timeouts_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Database operations are timing out while waiting for a connection
+          runbook: docs/operations/database-pool.md
       - alert: LumenBazaarDependencyUnavailable
         expr: lumenbazaar_dependency_up{dependency=~"postgres|redis|rpc|horizon"} == 0
         for: 2m

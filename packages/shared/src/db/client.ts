@@ -9,21 +9,10 @@ import {
 } from "./statementTimeout.js";
 
 let sharedClient: PrismaClient | undefined;
-let sharedMaintenanceClient: PrismaClient | undefined;
+let sharedMetricsClient: PrismaClient | undefined;
+let poolTimeouts = 0;
 
-export type CreatePrismaClientOptions = {
-  /** Statement timeout in milliseconds. Must be a positive integer when provided. */
-  statementTimeoutMs?: number;
-  /** Bounded operation label for slow-query and timeout metrics. */
-  operationLabel?: string;
-  /** Workload type for metrics classification. Defaults to "api". */
-  workload?: StatementTimeoutWorkload;
-};
-
-export function createPrismaClient(
-  databaseUrl = process.env.DATABASE_URL,
-  options: CreatePrismaClientOptions = {}
-) {
+function createBaseClient(databaseUrl: string | undefined) {
   if (databaseUrl === undefined) {
     return new PrismaClient();
   }
@@ -45,47 +34,41 @@ export function createPrismaClient(
   });
 }
 
-/**
- * Return the shared worker Prisma client, configured with the workload-specific
- * worker statement timeout (`DATABASE_STATEMENT_TIMEOUT_WORKER_MS`, falling back
- * to `DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS`, then `10000` ms).
- */
-export function getPrismaClient(config?: AppConfig) {
+function trackPoolTimeouts(client: PrismaClient): PrismaClient {
+  return client.$extends({
+    query: {
+      async $allOperations({ args, query }) {
+        try {
+          return await query(args);
+        } catch (error) {
+          if (typeof error === "object" && error !== null && "code" in error && error.code === "P2024") {
+            poolTimeouts += 1;
+          }
+          throw error;
+        }
+      }
+    }
+  }) as unknown as PrismaClient;
+}
+
+export function createPrismaClient(databaseUrl = process.env.DATABASE_URL) {
+  return trackPoolTimeouts(createBaseClient(databaseUrl));
+}
+
+export function getPrismaClient() {
   if (sharedClient === undefined) {
-    const workload: StatementTimeoutWorkload = "worker";
-    const statementTimeoutMs =
-      config !== undefined
-        ? resolveStatementTimeoutMs(config.database.statementTimeoutMs, workload)
-        : readEnvStatementTimeoutMs(workload);
-    sharedClient = createPrismaClient(process.env.DATABASE_URL, {
-      statementTimeoutMs,
-      operationLabel: workload,
-      workload
-    });
+    sharedMetricsClient = createBaseClient(process.env.DATABASE_URL);
+    sharedClient = trackPoolTimeouts(sharedMetricsClient);
   }
   return sharedClient;
 }
 
-/**
- * Return the shared maintenance Prisma client for worker cleanup/retention jobs,
- * configured with the workload-specific maintenance statement timeout
- * (`DATABASE_STATEMENT_TIMEOUT_MAINTENANCE_MS`, falling back to
- * `DATABASE_STATEMENT_TIMEOUT_DEFAULT_MS`, then `10000` ms).
- */
-export function getMaintenancePrismaClient(config?: AppConfig) {
-  if (sharedMaintenanceClient === undefined) {
-    const workload: StatementTimeoutWorkload = "maintenance";
-    const statementTimeoutMs =
-      config !== undefined
-        ? resolveStatementTimeoutMs(config.database.statementTimeoutMs, workload)
-        : readEnvStatementTimeoutMs(workload);
-    sharedMaintenanceClient = createPrismaClient(process.env.DATABASE_URL, {
-      statementTimeoutMs,
-      operationLabel: workload,
-      workload
-    });
-  }
-  return sharedMaintenanceClient;
+export async function getPrismaPoolMetrics() {
+  return sharedMetricsClient?.$metrics.prometheus();
+}
+
+export function getDatabasePoolTimeoutCount() {
+  return poolTimeouts;
 }
 
 export async function disconnectPrismaClient() {
@@ -93,8 +76,7 @@ export async function disconnectPrismaClient() {
     (client): client is PrismaClient => client !== undefined
   );
   sharedClient = undefined;
-  sharedMaintenanceClient = undefined;
-  await Promise.all(clients.map((client) => client.$disconnect()));
+  sharedMetricsClient = undefined;
 }
 
 /**

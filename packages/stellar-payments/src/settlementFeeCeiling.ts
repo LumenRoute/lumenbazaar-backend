@@ -1,4 +1,5 @@
 import { LumenError, type AppConfig } from "@lumenbazaar/shared";
+import { stellarRequestTimeouts } from "./requestDeadline.js";
 
 import {
   type ExactStellarPaymentPayload,
@@ -242,7 +243,7 @@ async function simulateTransactionFee(input: {
         method: "simulateTransaction",
         params: { transaction: input.transactionXdr }
       }),
-      signal: AbortSignal.timeout(5_000)
+      signal: AbortSignal.timeout(stellarRequestTimeouts.feeQuote)
     });
   } catch {
     throw new LumenError(

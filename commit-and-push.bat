@@ -1,63 +1,42 @@
 @echo off
 setlocal enabledelayedexpansion
 
-cd /d "c:\Users\Nuelthewave\Desktop\Lumen pr\lumenbazaar-backend"
+cd /d c:\Users\Nuelthewave\Desktop\FLMN\lumenbazaar-backend
 
-echo.
-echo ============================================================
-echo GitHub Issue #54: Encrypted Backup and Restore Verification
-echo ============================================================
-echo.
-
-set BRANCH=feature/issue-54-encrypted-backup-restore
-
-echo Creating branch: %BRANCH%
-git checkout -b %BRANCH% 2>nul || git checkout %BRANCH%
-if errorlevel 1 (
-    echo Error: Could not create or checkout branch
-    exit /b 1
-)
-
-echo.
-echo Adding new files...
-git add scripts\backup.ts
-git add scripts\verify-backup.ts
-git add scripts\restore-backup.ts
-git add scripts\reconcile-backup.ts
-git add scripts\backup-recovery-drill.ts
-git add scripts\backup-restore.integration.test.ts
-git add docs\operations\BACKUP_AND_RESTORE.md
+echo [*] Staging files...
+git add apps/mcp-server/src/oauth.ts
+git add apps/mcp-server/src/oauth.test.ts
+git add apps/mcp-server/src/http.ts
+git add apps/mcp-server/src/server.ts
+git add packages/shared/src/config.ts
+git add docs/mcp-oauth.md
+git add .env.example
 git add package.json
 
-echo.
-echo Files added. Checking status...
-git status --short
-
-echo.
-echo Creating commit...
-git commit -m "feat: add encrypted backup and restore verification system (#54)"
-
-if errorlevel 1 (
-    echo Error: Commit failed
+echo [*] Verifying no secrets...
+git diff --staged | findstr /E "(PRIVATE|SECRET|KEY|password|credential)" >nul
+if !errorlevel! equ 0 (
+    echo [!] ERROR: Potential secrets detected
     exit /b 1
 )
 
-echo.
-echo Pushing to remote...
-git push -u origin %BRANCH%
+echo [*] Committing...
+git commit -m "feat(mcp-server): add OAuth audience and protected-resource validation
 
-if errorlevel 1 (
-    echo Error: Push failed
-    exit /b 1
-)
+- Publish RFC 9728 protected-resource metadata for one resource and one authorization server
+- Validate issuer, audience, scope, expiry, and signing key
+- Enforce per-tool scopes before execution
+- Reject authorization-server substitution and token passthrough
+- Add tests, config validation, and deployment docs
+- Integrate jose for JWT verification
+
+Closes #52"
+
+echo [*] Pushing to remote...
+git push -u origin backend/add-mcp-oauth-audience-and-protected-resource-valida
 
 echo.
-echo ============================================================
-echo SUCCESS: Branch pushed to origin/%BRANCH%
-echo ============================================================
-echo.
-echo Next steps:
-echo  1. Create a pull request from origin/%BRANCH% to main
-echo  2. Run: pnpm check
-echo  3. Verify tests pass
+echo [+] SUCCESS! Commit and push complete.
+echo [*] Branch: backend/add-mcp-oauth-audience-and-protected-resource-valida
+echo [*] Create PR at: https://github.com/LumenRoute/lumenbazaar-backend/pull/new/backend/add-mcp-oauth-audience-and-protected-resource-valida
 echo.

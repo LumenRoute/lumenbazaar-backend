@@ -14,6 +14,8 @@ import {
 } from "@lumenbazaar/shared";
 import {
   createHorizonClient,
+  stellarRequestTimeouts,
+  withStellarDeadline,
   validateLedgerSequenceMonotonicity,
   getLedgerSequenceConflictAction
 } from "@lumenbazaar/stellar-payments";
@@ -417,8 +419,11 @@ export function createTransactionStatusClient(config: AppConfig): TransactionSta
       const server = new StellarSdk.Horizon.Server(horizonRef.url, {
         allowHttp: horizonRef.url.startsWith("http://")
       });
+      server.httpClient.defaults.timeout = stellarRequestTimeouts.transactionStatus;
       try {
-        const transaction = await server.transactions().transaction(transactionHash).call();
+        const transaction = await withStellarDeadline("transactionStatus", () =>
+          server.transactions().transaction(transactionHash).call()
+        );
         if (
           transaction === null ||
           typeof transaction !== "object" ||
