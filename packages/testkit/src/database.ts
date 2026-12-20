@@ -1,6 +1,8 @@
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 
+import { type PrismaClient } from "@prisma/client";
+
 const execAsync = promisify(exec);
 
 export function createTestDatabaseUrl(name: string) {
@@ -61,6 +63,26 @@ export async function createDisposableTestDatabase(
   }
 
   return { databaseUrl, cleanup, dbName };
+}
+
+/**
+ * Empties the payment tables of a disposable test database.
+ *
+ * Finalized evidence cannot be deleted through normal writes, so this suspends
+ * triggers while it is removed. That needs a superuser connection, which
+ * application roles must never have.
+ */
+export async function resetPaymentEvidence(client: PrismaClient) {
+  await client.$transaction([
+    client.$executeRawUnsafe("SET LOCAL session_replication_role = replica"),
+    client.receiptCorrection.deleteMany(),
+    client.receipt.deleteMany(),
+    client.settlement.deleteMany(),
+    client.uptoSessionSettlement.deleteMany(),
+    client.$executeRawUnsafe("SET LOCAL session_replication_role = origin"),
+    client.paymentAttempt.deleteMany(),
+    client.paymentSession.deleteMany()
+  ]);
 }
 
 /**

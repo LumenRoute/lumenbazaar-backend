@@ -25,6 +25,7 @@ model Seller {
   paymentAttempts             PaymentAttempt[]
   paymentSessions             PaymentSession[]
   receipts                    Receipt[]
+  receiptCorrections          ReceiptCorrection[]
   catalogEvents               CatalogEvent[]
   mcpServers                  McpServer[]
   searchDocuments             SearchDocument[]
@@ -134,6 +135,7 @@ model Resource {
   paymentAttempts     PaymentAttempt[]
   paymentSessions     PaymentSession[]
   receipts            Receipt[]
+  receiptCorrections  ReceiptCorrection[]
   catalogEvents       CatalogEvent[]
   mcpTools            McpTool[]
   searchDocument      SearchDocument?
@@ -262,11 +264,38 @@ model Receipt {
   paymentAttempt   PaymentAttempt @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
   resource         Resource?      @relation(fields: [resourceId], references: [id], onDelete: SetNull)
   seller           Seller?        @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+  corrections      ReceiptCorrection[]
 
   @@index([network, status])
   @@index([sellerId, status])
   @@index([resourceId, status])
   @@index([transactionHash])
+  @@index([correlationId])
+}
+
+// Append-only revisions of a finalized receipt's attribution metadata. Finalized
+// Receipt rows are locked by database triggers; the highest revision is the
+// current attribution. Settlement facts cannot be corrected.
+model ReceiptCorrection {
+  id            String    @id @default(cuid())
+  receiptId     String
+  revision      Int
+  evidenceHash  String // Must equal Receipt.evidenceHash (enforced by trigger)
+  resourceId    String?
+  sellerId      String?
+  reasonCode    String    @db.VarChar(64)
+  reasonNote    String?   @db.VarChar(500)
+  actorId       String
+  actorType     String
+  correlationId String    @db.VarChar(64)
+  createdAt     DateTime  @default(now())
+  receipt       Receipt   @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  resource      Resource? @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  seller        Seller?   @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@unique([receiptId, revision])
+  @@index([resourceId])
+  @@index([sellerId])
   @@index([correlationId])
 }
 

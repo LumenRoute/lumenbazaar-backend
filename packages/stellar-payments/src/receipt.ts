@@ -65,7 +65,12 @@ export class ReceiptService {
   }
 }
 
-export function receiptEvidenceHash(paymentAttempt: PaymentAttempt, settlement: Settlement) {
+export function receiptEvidenceHash(
+  paymentAttempt: Pick<PaymentAttempt, "id" | "paymentHash">,
+  settlement: Pick<Settlement, "transactionHash" | "ledger" | "amount" | "assetIssuer"> & {
+    network: string;
+  }
+) {
   return createHash("sha256")
     .update(
       [

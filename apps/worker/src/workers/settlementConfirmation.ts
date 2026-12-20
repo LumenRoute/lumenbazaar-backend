@@ -1,5 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { type PrismaClient } from "@prisma/client";
 import * as StellarSdk from "@stellar/stellar-sdk";
@@ -14,6 +13,7 @@ import {
 } from "@lumenbazaar/shared";
 import {
   createHorizonClient,
+  receiptEvidenceHash,
   stellarRequestTimeouts,
   withStellarDeadline,
   validateLedgerSequenceMonotonicity,
@@ -188,22 +188,26 @@ export async function handleSettlementConfirmation(
     return;
   }
 
-  const settledAt = new Date();
-  const evidenceHash = createHash("sha256")
-    .update(
-      [
-        attempt.id,
-        attempt.paymentHash,
-        transactionHash,
-        String(state.ledger),
-        settlement.network,
-        settlement.amount.toString(),
-        settlement.assetIssuer
-      ].join(":"),
-      "utf8"
-    )
-    .digest("hex");
-  
+  // A settlement that is already final keeps its recorded facts; only a missing
+  // receipt and the reconciliation bookkeeping are completed below.
+  const alreadyFinal = isFinalSettlement(settlement);
+  if (alreadyFinal && settlement.ledger !== state.ledger) {
+    const reason = `Observed ledger ${state.ledger} contradicts final settlement ledger ${settlement.ledger}`;
+    await recordNeedsReview(db, attempt.id, settlement.id, reason);
+    await job.log(`Settlement ${settlement.id} requires manual review: ${reason}`);
+    return;
+  }
+
+  const reconciledAt = new Date();
+  const settledAt = (alreadyFinal ? settlement.settledAt : null) ?? reconciledAt;
+  const evidenceHash = receiptEvidenceHash(attempt, {
+    transactionHash,
+    ledger: state.ledger,
+    network: settlement.network,
+    amount: settlement.amount.toString(),
+    assetIssuer: settlement.assetIssuer
+  });
+
   // Validate ledger sequence monotonicity before persisting
   const sequenceValidation = validateLedgerSequenceMonotonicity(
     { ledger: state.ledger, transactionHash },
@@ -249,13 +253,11 @@ export async function handleSettlementConfirmation(
       await tx.settlement.update({
         where: { id: settlement.id },
         data: {
-          status: "confirmed",
-          ledger: state.ledger,
-          settledAt,
+          ...(alreadyFinal ? {} : { status: "confirmed", ledger: state.ledger, settledAt }),
           reconciliationState: "reconciled",
           reconciliationReason: null,
           reconciliationAttempts: { increment: 1 },
-          lastReconciledAt: settledAt
+          lastReconciledAt: reconciledAt
         }
       });
       await tx.paymentAttempt.update({
@@ -475,6 +477,14 @@ async function recordNeedsReview(
   if (attempt === null) {
     return;
   }
+  // A late failure must not rewrite a settlement that was confirmed meanwhile.
+  // Flag it for review and leave the payment facts alone; the database rejects
+  // the write if the settlement becomes final after this read.
+  const settlement = await db.settlement.findUnique({
+    where: { id: settlementId },
+    select: { status: true }
+  });
+  const alreadyFinal = settlement != null && isFinalSettlement(settlement);
   await runWithTransactionRetry(
     { operation: "settlement.record_needs_review", idempotencyKey: paymentAttemptId },
     async () =>
@@ -482,17 +492,21 @@ async function recordNeedsReview(
         db.settlement.update({
           where: { id: settlementId },
           data: {
-            status: "failed",
+            ...(alreadyFinal ? {} : { status: "failed" }),
             reconciliationState: "needs_review",
             reconciliationReason: reason,
             reconciliationAttempts: { increment: 1 },
             lastReconciledAt: new Date()
           }
         }),
-        db.paymentAttempt.update({
-          where: { id: paymentAttemptId },
-          data: { status: "failed", failureCode: "SETTLEMENT_FAILED", failureReason: reason }
-        }),
+        ...(alreadyFinal
+          ? []
+          : [
+              db.paymentAttempt.update({
+                where: { id: paymentAttemptId },
+                data: { status: "failed", failureCode: "SETTLEMENT_FAILED", failureReason: reason }
+              })
+            ]),
         db.auditLog.create({
           data: {
             correlationId: attempt.correlationId,
@@ -505,6 +519,10 @@ async function recordNeedsReview(
         })
       ])
   );
+}
+
+function isFinalSettlement(settlement: { status: string }) {
+  return settlement.status === "confirmed" || settlement.status === "settled";
 }
 
 export function isNotFound(error: unknown) {
