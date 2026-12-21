@@ -5,7 +5,8 @@ import { loadConfig } from "@lumenbazaar/shared";
 import {
   createTestPaymentRequest,
   stubQuoteSettlementFee,
-  testPaymentConfigEnv
+  testPaymentConfigEnv,
+  resetPaymentEvidence
 } from "@lumenbazaar/testkit";
 
 import { PaymentVerificationService } from "./verification.js";
@@ -28,9 +29,7 @@ describePostgres("multi-process settlement concurrency", () => {
   beforeEach(async () => {
     const cleanup = createClient();
     clients.push(cleanup);
-    await cleanup.receipt.deleteMany();
-    await cleanup.settlement.deleteMany();
-    await cleanup.paymentAttempt.deleteMany();
+    await resetPaymentEvidence(cleanup);
   });
 
   afterEach(async () => {

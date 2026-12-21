@@ -171,6 +171,7 @@ describe("settlementConfirmation worker", () => {
         settlement: {
           id: "settlement_1",
           status: "submitted",
+          ledger: null,
           transactionHash: "tx_hash_valid",
           network: "stellar:testnet",
           amount: "10.00",
@@ -569,6 +570,88 @@ describe("settlementConfirmation worker", () => {
           })
         })
       );
+    });
+
+    it.each([
+      ["completes the missing receipt without rewriting the settlement", 500],
+      ["flags a contradicting ledger without rewriting the settlement", 501]
+    ])("for a settlement that is already confirmed, %s", async (_name, observedLedger) => {
+      const { db, rawDb, txPrisma } = createMockDb();
+      const settledAt = new Date("2026-01-01T00:00:00Z");
+      const settlement = {
+        id: "settlement_final",
+        status: "confirmed",
+        ledger: 500,
+        settledAt,
+        transactionHash: "tx_final",
+        network: "stellar:testnet",
+        amount: "10",
+        assetIssuer: "GISSUER"
+      };
+      rawDb.settlement.findUnique.mockResolvedValue(settlement);
+      rawDb.paymentAttempt.findUnique.mockResolvedValue({
+        id: "attempt_final",
+        status: "submitted",
+        correlationId: "corr_final",
+        paymentHash: "ph_final",
+        network: "stellar:testnet",
+        settlement,
+        receipt: null
+      });
+
+      await handleSettlementConfirmation(
+        createMockJob({ paymentAttemptId: "attempt_final", network: "stellar:testnet" }),
+        config,
+        {
+          db,
+          statusClient: {
+            getTransactionState: vi
+              .fn()
+              .mockResolvedValue({ status: "confirmed", ledger: observedLedger })
+          }
+        }
+      );
+
+      const [update] = rawDb.settlement.update.mock.calls[0] as [{ data: Record<string, unknown> }];
+      for (const fact of ["status", "ledger", "settledAt"]) {
+        expect(update.data).not.toHaveProperty(fact);
+      }
+      if (observedLedger === settlement.ledger) {
+        expect(update.data).toMatchObject({ reconciliationState: "reconciled" });
+        expect(txPrisma.receipt.upsert).toHaveBeenCalledWith(
+          expect.objectContaining({ create: expect.objectContaining({ ledger: 500, settledAt }) })
+        );
+      } else {
+        expect(update.data).toMatchObject({ reconciliationState: "needs_review" });
+        expect(txPrisma.receipt.upsert).not.toHaveBeenCalled();
+        expect(rawDb.paymentAttempt.update).not.toHaveBeenCalled();
+      }
+    });
+
+    it("keeps payment facts when a late failure reaches a confirmed settlement", async () => {
+      const { db, rawDb } = createMockDb();
+      rawDb.paymentAttempt.findUnique.mockResolvedValue({
+        id: "attempt_confirmed",
+        correlationId: "corr_dl_2"
+      });
+      rawDb.settlement.findUnique.mockResolvedValue({ status: "confirmed" });
+
+      await markReconciliationDeadLetter(
+        db,
+        {
+          paymentAttemptId: "attempt_confirmed",
+          settlementId: "settlement_confirmed",
+          network: "stellar:testnet"
+        },
+        "Retries exhausted after confirmation"
+      );
+
+      expect(rawDb.settlement.update).toHaveBeenCalledOnce();
+      const [update] = rawDb.settlement.update.mock.calls[0] as [{ data: Record<string, unknown> }];
+      expect(update.data).toMatchObject({ reconciliationState: "needs_review" });
+      expect(update.data).not.toHaveProperty("status");
+      expect(rawDb.paymentAttempt.update).not.toHaveBeenCalled();
+      expect(rawDb.auditLog.create).toHaveBeenCalledOnce();
     });
   });
 

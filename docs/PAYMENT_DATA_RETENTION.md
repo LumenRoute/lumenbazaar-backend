@@ -90,6 +90,7 @@ This document defines the data retention policy for payment records in LumenRout
 
 **Cleanup Behavior**:
 - Never deleted (FK constraint prevents it)
+- Once `confirmed` or `settled`, database triggers reject every change except the reconciliation bookkeeping fields
 - `reconciliationState: "needs_review"` settlements are flagged for operator attention
 - Reconciliation jobs retry with exponential backoff (max 8 attempts)
 - Failed reconciliations remain for manual review
@@ -136,7 +137,8 @@ This document defines the data retention policy for payment records in LumenRout
 - `evidenceHash`: Payment linkability
 
 **Cleanup Behavior**:
-- Never deleted (FK constraint prevents it)
+- Never deleted (database triggers reject deleting a finalized receipt)
+- Once `finalized`, database triggers reject every update; attribution corrections are appended to `ReceiptCorrection` (see `docs/migrations/20261220000000-receipt-evidence-immutability.md`)
 - Available indefinitely for customer lookup and dispute resolution
 - Indexed by `(network, status)`, `(sellerId, status)`, `(resourceId, status)` for quick lookup
 

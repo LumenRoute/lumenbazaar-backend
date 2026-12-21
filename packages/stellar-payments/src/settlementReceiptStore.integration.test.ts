@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { type LumenError } from "@lumenbazaar/shared";
+import { resetPaymentEvidence } from "@lumenbazaar/testkit";
 
 import { receiptEvidenceHash } from "./receipt.js";
 import { PrismaPaymentAttemptStore, PrismaReceiptStore, PrismaSettlementStore } from "./prismaPaymentPersistence.js";
@@ -26,9 +27,7 @@ describePostgres("PrismaSettlementStore", () => {
 
   beforeEach(async () => {
     client = createClient();
-    await client.receipt.deleteMany();
-    await client.settlement.deleteMany();
-    await client.paymentAttempt.deleteMany();
+    await resetPaymentEvidence(client);
     attemptStore = new PrismaPaymentAttemptStore(client);
     store = new PrismaSettlementStore(client);
   });
@@ -102,9 +101,7 @@ describePostgres("PrismaReceiptStore", () => {
 
   beforeEach(async () => {
     client = createClient();
-    await client.receipt.deleteMany();
-    await client.settlement.deleteMany();
-    await client.paymentAttempt.deleteMany();
+    await resetPaymentEvidence(client);
     attemptStore = new PrismaPaymentAttemptStore(client);
     store = new PrismaReceiptStore(client);
   });

@@ -10,7 +10,7 @@ This plan covers the four append-heavy payment and audit tables defined in `pris
 | ----------------------------- | ------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `PaymentAttempt`              | `"PaymentAttempt"`              | Payment authorization & replay protection               | `Settlement.paymentAttemptId`, `Receipt.paymentAttemptId` (`ON DELETE RESTRICT`) | `id`, `paymentHash`, `idempotencyKey`                   |
 | `PaymentStateTransitionAudit` | `"PaymentStateTransitionAudit"` | Immutable `PaymentSession` state-transition audit trail | None                                                                             | `id`, `(sessionId, priorStatus, nextStatus, timestamp)` |
-| `Receipt`                     | `"Receipt"`                     | Customer-facing payment proof & evidence hash           | None                                                                             | `id`, `paymentAttemptId`, `evidenceHash`                |
+| `Receipt`                     | `"Receipt"`                     | Customer-facing payment proof & evidence hash           | `ReceiptCorrection.receiptId` (`ON DELETE RESTRICT`)                                                                             | `id`, `paymentAttemptId`, `evidenceHash`                |
 | `AuditLog`                    | `"AuditLog"`                    | Hash-chained compliance & operator audit log            | None                                                                             | `id`, `sequenceNumber`, `recordHash`, `chainHash`       |
 
 Per `docs/PAYMENT_DATA_RETENTION.md`, payment attempts, settlements, receipts, and audit logs are retained indefinitely for financial compliance and dispute resolution. Partitioning enables bounded index working sets, predictable `VACUUM`/`ANALYZE` maintenance, and zero-lock archival (`DETACH PARTITION CONCURRENTLY`) to cold storage without ever deleting compliance evidence.
@@ -102,7 +102,8 @@ Each phase is independently releasable, rehearsed on synthetic data first, and g
    - Backfill historical rows in bounded batches (e.g., 10,000 rows/tx, throttled to keep replication lag < 500 ms).
    - Verify row counts, `AuditLog` hash-chain continuity, and checksum parity.
    - Cut over atomically inside a short `LOCK TABLE ... IN ACCESS EXCLUSIVE MODE` window (`ALTER TABLE ... RENAME TO ..._legacy`, `ALTER TABLE ..._partitioned RENAME TO ...`).
-3. **Phase 2 — `Receipt` (Zero Inbound FKs, Companion Registry):**
+3. **Phase 2 — `Receipt` (Inbound FK from `ReceiptCorrection`, Companion Registry):**
+   - Prerequisite: migration `20261220000000_receipt_evidence_immutability` added `ReceiptCorrection.receiptId -> Receipt.id` and immutability triggers on `Receipt`. Add `receiptCreatedAt` to `ReceiptCorrection` for a composite FK, and recreate the triggers on the partitioned table before cutover.
    - Deploy and backfill `ReceiptLookupRegistry(receiptId, paymentAttemptId, evidenceHash, receiptCreatedAt)`.
    - Dual-write, backfill, verify parity, and cut over `Receipt`.
 4. **Phase 3 — `PaymentAttempt` (Inbound FKs from `Settlement` and `Receipt`):**

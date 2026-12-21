@@ -27,6 +27,7 @@ export * from "./receiptStore.js";
 export * from "./receiptVerification.js";
 export * from "./reconciliation.js";
 export * from "./prismaPaymentPersistence.js";
+export * from "./prismaReceiptCorrectionStore.js";
 export * from "./settlement.js";
 export * from "./settlementStore.js";
 export * from "./settlementLedgerSequenceValidation.js";

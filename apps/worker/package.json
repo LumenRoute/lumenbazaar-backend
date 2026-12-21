@@ -15,5 +15,8 @@
     "@lumenbazaar/stellar-payments": "workspace:*",
     "bullmq": "5.65.0",
     "ioredis": "5.8.2"
+  },
+  "devDependencies": {
+    "@lumenbazaar/testkit": "workspace:*"
   }
 }

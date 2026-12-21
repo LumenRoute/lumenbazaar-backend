@@ -82,7 +82,7 @@ export const PAYMENT_AUDIT_PARTITION_PLANS: readonly PartitionTablePlan[] = [
     strategy: "RANGE",
     granularity: "monthly",
     migrationPhase: 2,
-    inboundForeignKeys: [],
+    inboundForeignKeys: ["ReceiptCorrection.receiptId -> Receipt.id (ON DELETE RESTRICT)"],
     globalUniquenessMitigation:
       "Unpartitioned ReceiptLookupRegistry(receiptId, paymentAttemptId, evidenceHash, receiptCreatedAt) updated in the same transaction.",
     avgRowAndIndexBytes: 1500,
