@@ -6,6 +6,7 @@ export * from "./correlation.js";
 export * from "./tracing.js";
 export * from "./gracefulShutdown.js";
 export * from "./redaction.js";
+export * from "./observabilityConfig.js";
 export * from "./redactionService.js";
 export * from "./release.js";
 export * from "./errorMapping.js";

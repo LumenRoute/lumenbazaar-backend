@@ -1,7 +1,11 @@
 import { Queue, type JobsOptions } from "bullmq";
 import { Redis } from "ioredis";
 
-import { type AppConfig } from "@lumenbazaar/shared";
+import {
+  type AppConfig,
+  createRedisConnectionTelemetry,
+  type RedisConnectionTelemetry
+} from "@lumenbazaar/shared";
 import { settlementReconciliationQueueName } from "@lumenbazaar/stellar-payments";
 
 export const queueNames = {
@@ -53,10 +57,24 @@ export function resolveLineageRetryBudget(env: NodeJS.ProcessEnv = process.env):
   return parsed;
 }
 
-export function createBullMqConnection(config: AppConfig) {
-  return new Redis(config.redisUrl, {
+export type BullMqConnectionOptions = {
+  telemetry?: RedisConnectionTelemetry;
+  service?: string;
+};
+
+export function createBullMqConnection(config: AppConfig, options: BullMqConnectionOptions = {}) {
+  const client = new Redis(config.redisUrl, {
     maxRetriesPerRequest: null
   });
+  const telemetry =
+    options.telemetry ??
+    createRedisConnectionTelemetry(config.redisUrl, {
+      ...(options.service === undefined ? {} : { service: options.service })
+    });
+  // Log connection and reconnect transitions with a redacted Redis target so
+  // outages are observable without exposing credentials.
+  telemetry.attach(client);
+  return client;
 }
 
 export function createBullMqQueue(name: QueueName, config: AppConfig) {
