@@ -1,8 +1,10 @@
+import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
 import {
   type AppConfig,
   createPrismaClientForWorkload,
+  createQueueReadinessProbe,
   listConfiguredNetworks,
   localIssuerPublicKey
 } from "@lumenbazaar/shared";
@@ -193,7 +195,10 @@ export function createStaticReadinessService(
   return {
     async evaluate() {
       const ok = Object.values(checks).every(
-        (check) => check.status !== "unavailable" && check.status !== "timeout" && check.status !== "not_configured"
+        (check) =>
+          check.status !== "unavailable" &&
+          check.status !== "timeout" &&
+          check.status !== "not_configured"
       );
       return {
         ok,
@@ -247,25 +252,49 @@ export function createRuntimeReadinessProbes(
       }
     },
     async redis() {
-      const client = new Redis(config.redisUrl, {
+      const connectionOptions = {
         connectTimeout: probeTimeoutMs,
         enableOfflineQueue: false,
         lazyConnect: true,
-        maxRetriesPerRequest: 0
-      });
+        maxRetriesPerRequest: null
+      } as const;
+      const client = new Redis(config.redisUrl, connectionOptions);
+      let queueConnection: Redis | undefined;
+      let queue: Queue | undefined;
       try {
         await client.connect();
         await client.ping();
+
+        // A PING only proves Redis answers. Queue readiness additionally
+        // requires a real BullMQ queue operation to succeed so readiness fails
+        // while queue commands/storage are unavailable, independently of
+        // process liveness.
+        queueConnection = new Redis(config.redisUrl, connectionOptions);
+        queue = new Queue("resource-indexing", { connection: queueConnection });
+        const readiness = await createQueueReadinessProbe([{ name: "resource-indexing", queue }], {
+          timeoutMs: probeTimeoutMs
+        }).check();
+        if (!readiness.ok) {
+          throw new ProbeUnavailableError("queue_operation_failed");
+        }
       } finally {
+        if (queue !== undefined) {
+          await queue.close().catch(() => undefined);
+        }
+        queueConnection?.disconnect();
         client.disconnect();
       }
     },
     async stellarRpc() {
-      const response = await fetchWithTimeout(network.rpcUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getLatestLedger" })
-      }, probeTimeoutMs);
+      const response = await fetchWithTimeout(
+        network.rpcUrl,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getLatestLedger" })
+        },
+        probeTimeoutMs
+      );
       if (!response.ok) {
         throw new Error(`Stellar RPC returned HTTP ${response.status}.`);
       }
@@ -347,7 +376,8 @@ async function runProbe(probe: () => Promise<void>, timeoutMs: number): Promise<
       return { status: "timeout", latencyMs, reason: "probe_timeout" };
     }
     // Drop raw error messages — never surface hostnames, credentials, or stack traces.
-    return { status: "unavailable", latencyMs, reason: "dependency_check_failed" };
+    const reason = err instanceof ProbeUnavailableError ? err.reason : "dependency_check_failed";
+    return { status: "unavailable", latencyMs, reason };
   }
 }
 
@@ -358,10 +388,19 @@ class ProbeTimeoutError extends Error {
   }
 }
 
+class ProbeUnavailableError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+    this.name = "ProbeUnavailableError";
+  }
+}
+
 function isAbortError(err: unknown): boolean {
   return (
     err instanceof Error &&
-    (err.name === "AbortError" || err.name === "TimeoutError" || err.message === "The operation was aborted.")
+    (err.name === "AbortError" ||
+      err.name === "TimeoutError" ||
+      err.message === "The operation was aborted.")
   );
 }
 

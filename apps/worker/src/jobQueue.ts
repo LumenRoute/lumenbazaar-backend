@@ -5,7 +5,10 @@ import {
   getLineageId,
   type AppConfig,
   createJobEnvelope,
-  schemaIds
+  createQueueReadinessProbe,
+  schemaIds,
+  type QueueReadinessProbe,
+  type QueueReadinessProbeOptions
 } from "@lumenbazaar/shared";
 import { settlementReconciliationJobId } from "@lumenbazaar/stellar-payments";
 
@@ -66,6 +69,35 @@ export type JobQueues = {
   catalogReindex: Queue;
   deadLetter: Queue;
 };
+
+export const requiredQueueKeys = [
+  "settlementConfirmation",
+  "resourceIndexing",
+  "searchSync",
+  "networkHealth",
+  "receiptFinalizer",
+  "stalePaymentCleanup",
+  "webhookDelivery",
+  "deadLetter"
+] as const;
+
+export type RequiredQueueKey = (typeof requiredQueueKeys)[number];
+
+/**
+ * Readiness probes for the queue operations the worker depends on.
+ * A ready report requires a successful read-only operation against every
+ * required queue; process liveness is tracked separately and never masks a
+ * Redis/queue outage.
+ */
+export function createJobQueueReadinessProbe(
+  queues: Pick<JobQueues, RequiredQueueKey>,
+  options: QueueReadinessProbeOptions = {}
+): QueueReadinessProbe {
+  return createQueueReadinessProbe(
+    requiredQueueKeys.map((key) => ({ name: queueNames[key], queue: queues[key] })),
+    options
+  );
+}
 
 export function createJobQueues(config: AppConfig): JobQueues {
   return {
