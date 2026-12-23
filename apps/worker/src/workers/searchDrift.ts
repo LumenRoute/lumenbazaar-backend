@@ -180,10 +180,20 @@ export async function handleSearchDrift(
   }
   const db = dependencies.db ?? getPrismaClient();
 
+  // Extract lineage context from parent job
+  const parentLineageId = job.data.lineageId as string | undefined;
+  const parentJobId = job.data.parentJobId as string | undefined;
+
   const batch =
     state.phase === "catalog"
-      ? await scanCatalogBatch(job, db, queues, dependencies, state)
-      : await scanIndexBatch(job, db, queues, state);
+      ? await scanCatalogBatch(job, db, queues, dependencies, state, {
+          lineageId: parentLineageId,
+          parentJobId: String(job.id)
+        })
+      : await scanIndexBatch(job, db, queues, state, {
+          lineageId: parentLineageId,
+          parentJobId: String(job.id)
+        });
 
   const next = nextState(state, batch);
   const summary = summarize(state, now(), next === null);
@@ -191,13 +201,15 @@ export async function handleSearchDrift(
   if (next !== null) {
     await enqueueSearchSync(queues.searchSync, toJobData(next), {
       jobId: `search-drift-${next.scanId}-${next.phase}-${next.cursor ?? "start"}`,
-      removeOnComplete: 1000
+      removeOnComplete: 1000,
+      lineageId: parentLineageId,
+      parentJobId: String(job.id)
     });
     job.log(
       `Search drift scan ${state.scanId} ${state.phase} batch complete: ` +
         `missing=${state.counts.missing} stale=${state.counts.stale} ` +
         `orphaned=${state.counts.orphaned} repairs=${state.repairsEnqueued} ` +
-        `repairFailures=${state.repairFailures}`
+        `repairFailures=${state.repairFailures} [lineageId: ${parentLineageId ?? "none"}]`
     );
     return summary;
   }
@@ -208,7 +220,8 @@ export async function handleSearchDrift(
     `Search drift scan ${summary.scanId} complete: missing=${summary.counts.missing} ` +
       `stale=${summary.counts.stale} orphaned=${summary.counts.orphaned} ` +
       `oldestDriftAgeMs=${summary.oldestDriftAgeMs} repairs=${summary.repairsEnqueued} ` +
-      `repairFailures=${summary.repairFailures} skippedSuspended=${summary.skippedSuspended}`
+      `repairFailures=${summary.repairFailures} skippedSuspended=${summary.skippedSuspended} ` +
+      `[lineageId: ${parentLineageId ?? "none"}]`
   );
   return summary;
 }
@@ -221,6 +234,9 @@ async function scanCatalogBatch(
   state: ScanState
 ): Promise<{ rows: number; lastCursor: string | undefined }> {
   const resolveSellerStatus = dependencies.resolveSellerStatus;
+  state: ScanState,
+  lineageContext: { lineageId?: string; parentJobId: string }
+): Promise<{ rows: number; lastCursor?: string }> {
   const rows = (await db.resource.findMany({
     where: {
       createdAt: { lte: state.snapshotAt },
@@ -296,7 +312,9 @@ async function scanCatalogBatch(
           jobId:
             `search-repair-index-${resource.id}-${resource.version}-` +
             `${resource.updatedAt.getTime()}`,
-          removeOnComplete: 1000
+          removeOnComplete: 1000,
+          lineageId: lineageContext.lineageId,
+          parentJobId: lineageContext.parentJobId
         }
       )
     );
@@ -311,6 +329,9 @@ async function scanIndexBatch(
   queues: NonNullable<SearchDriftDependencies["repairQueues"]>,
   state: ScanState
 ): Promise<{ rows: number; lastCursor: string | undefined }> {
+  state: ScanState,
+  lineageContext: { lineageId?: string; parentJobId: string }
+): Promise<{ rows: number; lastCursor?: string }> {
   const rows = (await db.searchDocument.findMany({
     where: {
       createdAt: { lte: state.snapshotAt },
@@ -364,7 +385,9 @@ async function scanIndexBatch(
           jobId:
             `search-repair-orphan-${document.resourceId}-` +
             `${resource?.version ?? 0}-${document.updatedAt.getTime()}`,
-          removeOnComplete: 1000
+          removeOnComplete: 1000,
+          lineageId: lineageContext.lineageId,
+          parentJobId: lineageContext.parentJobId
         }
       )
     );

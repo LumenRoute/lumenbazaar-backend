@@ -42,6 +42,8 @@ describe("Resource Soft-Delete and Restoration", () => {
 
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
         expectedVersion: created.version
+        expectedVersion: created.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       expect(softDeleted.deletedAt).not.toBeNull();
@@ -57,14 +59,16 @@ describe("Resource Soft-Delete and Restoration", () => {
 
       // Soft-delete with correct version first
       await resourceStore.softDeleteResource(created.id, "seller_1", {
-        expectedVersion: created.version
+        expectedVersion: created.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       // Try to soft-delete again with old version
       const deleted = await resourceStore.getResource(created.id);
       await expect(
         resourceStore.softDeleteResource(created.id, "seller_1", {
-          expectedVersion: created.version // Stale version
+          expectedVersion: created.version, // Stale version
+          reason: { reasonCode: "seller_request" }
         })
       ).rejects.toThrow(LumenError);
     });
@@ -105,11 +109,14 @@ describe("Resource Soft-Delete and Restoration", () => {
       // Soft-delete
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
         expectedVersion: created.version
+        expectedVersion: created.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       // Restore within window
       const restored = await resourceStore.restoreResource(created.id, {
-        expectedVersion: softDeleted.version
+        expectedVersion: softDeleted.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       expect(restored.deletedAt).toBeNull();
@@ -123,7 +130,10 @@ describe("Resource Soft-Delete and Restoration", () => {
       const created = await resourceStore.createResource(input);
 
       await expect(
-        resourceStore.restoreResource(created.id, { expectedVersion: created.version })
+        resourceStore.restoreResource(created.id, {
+          expectedVersion: created.version,
+          reason: { reasonCode: "seller_request" }
+        })
       ).rejects.toThrow("Resource is not soft-deleted");
     });
 
@@ -134,6 +144,8 @@ describe("Resource Soft-Delete and Restoration", () => {
       // Soft-delete, then purge
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
         expectedVersion: created.version
+        expectedVersion: created.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       await resourceStore.purgeResource(created.id);
@@ -141,7 +153,10 @@ describe("Resource Soft-Delete and Restoration", () => {
       // Try to restore
       const purged = await resourceStore.getResource(created.id);
       await expect(
-        resourceStore.restoreResource(created.id, { expectedVersion: purged!.version })
+        resourceStore.restoreResource(created.id, {
+          expectedVersion: purged!.version,
+          reason: { reasonCode: "seller_request" }
+        })
       ).rejects.toThrow("Resource has been permanently purged");
     });
 
@@ -151,11 +166,16 @@ describe("Resource Soft-Delete and Restoration", () => {
 
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
         expectedVersion: created.version
+        expectedVersion: created.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       // Try to restore with old version
       await expect(
-        resourceStore.restoreResource(created.id, { expectedVersion: created.version })
+        resourceStore.restoreResource(created.id, {
+          expectedVersion: created.version,
+          reason: { reasonCode: "seller_request" }
+        })
       ).rejects.toThrow(LumenError);
     });
   });
@@ -171,7 +191,8 @@ describe("Resource Soft-Delete and Restoration", () => {
       // Soft-delete all
       for (let i = 0; i < resources.length; i++) {
         await resourceStore.softDeleteResource(resources[i]!.id, `seller_${i}`, {
-          expectedVersion: resources[i]!.version
+          expectedVersion: resources[i]!.version,
+          reason: { reasonCode: "seller_request" }
         });
       }
 
@@ -199,7 +220,8 @@ describe("Resource Soft-Delete and Restoration", () => {
       // Soft-delete all
       for (let i = 0; i < resources.length; i++) {
         await resourceStore.softDeleteResource(resources[i]!.id, `seller_${i}`, {
-          expectedVersion: resources[i]!.version
+          expectedVersion: resources[i]!.version,
+          reason: { reasonCode: "seller_request" }
         });
       }
 
@@ -219,6 +241,8 @@ describe("Resource Soft-Delete and Restoration", () => {
       // Soft-delete then purge
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
         expectedVersion: created.version
+        expectedVersion: created.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       await resourceStore.purgeResource(created.id);
@@ -240,6 +264,8 @@ describe("Resource Soft-Delete and Restoration", () => {
 
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
         expectedVersion: created.version
+        expectedVersion: created.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       // Purge twice
@@ -270,6 +296,8 @@ describe("Resource Soft-Delete and Restoration", () => {
 
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
         expectedVersion: created.version
+        expectedVersion: created.version,
+        reason: { reasonCode: "seller_request" }
       });
 
       // Resource still exists (soft-deleted, not deleted)

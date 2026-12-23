@@ -1,6 +1,22 @@
 groups:
   - name: lumenbazaar-payment-operations
     rules:
+      - alert: LumenBazaarDatabasePoolWaitHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(lumenbazaar_db_pool_wait_milliseconds_bucket[5m]))) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Database connection acquisition is slow
+          runbook: docs/operations/database-pool.md
+      - alert: LumenBazaarDatabasePoolTimeouts
+        expr: increase(lumenbazaar_db_pool_timeouts_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Database operations are timing out while waiting for a connection
+          runbook: docs/operations/database-pool.md
       - alert: LumenBazaarDependencyUnavailable
         expr: lumenbazaar_dependency_up{dependency=~"postgres|redis|rpc|horizon"} == 0
         for: 2m
@@ -67,3 +83,30 @@ groups:
           severity: warning
         annotations:
           runbook: docs/operations/payment-incidents.md#queue-backlog
+      - alert: LumenBazaarWorkerQueueDepthHigh
+        expr: lumenbazaar_worker_queue_depth{queue=~"settlement-confirmation|resource-indexing|search-sync", state="waiting"} > 500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: High queue depth on {{ $labels.queue }} queue
+          description: The {{ $labels.queue }} queue has accumulated more than 500 waiting jobs, indicating processing bottleneck or backlog.
+          runbook: docs/operations/payment-incidents.md#worker-queue-backlog
+      - alert: LumenBazaarWorkerOldestJobAgeHigh
+        expr: lumenbazaar_worker_oldest_job_age_seconds{queue=~"settlement-confirmation|resource-indexing|search-sync"} > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Oldest job in {{ $labels.queue }} queue exceeds 5 minutes
+          description: The oldest job in {{ $labels.queue }} queue has been waiting for more than 5 minutes, indicating queue congestion or processing delays.
+          runbook: docs/operations/payment-incidents.md#worker-queue-age
+      - alert: LumenBazaarWorkerProcessingLatencyHigh
+        expr: histogram_quantile(0.95, rate(lumenbazaar_worker_processing_duration_seconds_bucket{queue=~"settlement-confirmation|search-sync"}[5m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: High job processing latency on {{ $labels.queue }} queue (p95)
+          description: 95th percentile job processing duration on {{ $labels.queue }} queue exceeds 10 seconds, indicating performance degradation.
+          runbook: docs/operations/payment-incidents.md#worker-processing-latency

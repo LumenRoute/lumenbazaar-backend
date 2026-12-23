@@ -1,7 +1,11 @@
 import { Queue, type JobsOptions } from "bullmq";
 import { Redis } from "ioredis";
 
-import { type AppConfig } from "@lumenbazaar/shared";
+import {
+  type AppConfig,
+  createRedisConnectionTelemetry,
+  type RedisConnectionTelemetry
+} from "@lumenbazaar/shared";
 import { settlementReconciliationQueueName } from "@lumenbazaar/stellar-payments";
 
 export const queueNames = {
@@ -16,6 +20,7 @@ export const queueNames = {
   outboxRelay: "outbox-relay",
   outboxCleanup: "outbox-cleanup",
   resourcePurge: "resource-purge",
+  catalogReindex: "catalog-reindex",
   deadLetter: "dead-letter",
   quarantine: "dead-letter" // Quarantine jobs use the same dead-letter queue
 } as const;
@@ -32,10 +37,44 @@ export const defaultJobOptions: JobsOptions = {
   removeOnFail: false
 };
 
-export function createBullMqConnection(config: AppConfig) {
-  return new Redis(config.redisUrl, {
+/**
+ * Default aggregate retry budget across all chained jobs (root, child, retry,
+ * and recovery) sharing a single workflow lineage.
+ */
+export const defaultLineageRetryBudget = 12;
+
+export function resolveLineageRetryBudget(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.WORKER_LINEAGE_RETRY_BUDGET?.trim();
+  if (raw === undefined || raw.length === 0) {
+    return defaultLineageRetryBudget;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 1000) {
+    throw new Error(
+      `WORKER_LINEAGE_RETRY_BUDGET must be an integer between 1 and 1000. Got: "${raw}"`
+    );
+  }
+  return parsed;
+}
+
+export type BullMqConnectionOptions = {
+  telemetry?: RedisConnectionTelemetry;
+  service?: string;
+};
+
+export function createBullMqConnection(config: AppConfig, options: BullMqConnectionOptions = {}) {
+  const client = new Redis(config.redisUrl, {
     maxRetriesPerRequest: null
   });
+  const telemetry =
+    options.telemetry ??
+    createRedisConnectionTelemetry(config.redisUrl, {
+      ...(options.service === undefined ? {} : { service: options.service })
+    });
+  // Log connection and reconnect transitions with a redacted Redis target so
+  // outages are observable without exposing credentials.
+  telemetry.attach(client);
+  return client;
 }
 
 export function createBullMqQueue(name: QueueName, config: AppConfig) {

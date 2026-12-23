@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { resetTransactionRetryMetrics, runWithTransactionRetry } from "@lumenbazaar/shared";
+import {
+  recordSlowQuery,
+  recordStatementTimeout,
+  resetStatementTimeoutMetrics,
+  resetTransactionRetryMetrics,
+  runWithTransactionRetry,
+  statementTimeoutReasons
+} from "@lumenbazaar/shared";
 
 import { createMetricsService, type MetricsService } from "./metrics.js";
 import { type ResourceService } from "./resources.js";
@@ -144,5 +151,44 @@ describe("MetricsService", () => {
       'lumenbazaar_db_transaction_retries_total{operation="test.metrics_export",conflict="deadlock",outcome="exhausted"} 1'
     );
     resetTransactionRetryMetrics();
+  });
+
+  it("exports slow-query and statement-timeout metrics without double-counting or leaking SQL", async () => {
+    resetStatementTimeoutMetrics();
+    recordSlowQuery("payment_attempt.find_many", 900, "api");
+    recordSlowQuery("SELECT * FROM users WHERE email='alice@example.com'", 850, "worker");
+    recordStatementTimeout(
+      "api.raw_query",
+      "api",
+      statementTimeoutReasons.statement_timeout
+    );
+    recordStatementTimeout(
+      "api.raw_query",
+      "api",
+      statementTimeoutReasons.statement_timeout
+    );
+
+    const metrics = createMetricsService();
+    const first = await metrics.collect();
+    const second = await metrics.collect();
+
+    expect(first).toContain(
+      'lumenbazaar_db_statement_timeouts_total{operation="api.raw_query",workload="api",reason="database_statement_timeout"} 2'
+    );
+    expect(second).toContain(
+      'lumenbazaar_db_statement_timeouts_total{operation="api.raw_query",workload="api",reason="database_statement_timeout"} 2'
+    );
+    expect(first).toContain(
+      'lumenbazaar_db_slow_query_seconds_count{operation="payment_attempt.find_many",workload="api"} 1'
+    );
+    expect(second).toContain(
+      'lumenbazaar_db_slow_query_seconds_count{operation="payment_attempt.find_many",workload="api"} 1'
+    );
+    expect(second).toContain(
+      'lumenbazaar_db_slow_query_seconds_count{operation="unknown",workload="worker"} 1'
+    );
+    expect(second).not.toContain("alice@example.com");
+    expect(second).not.toContain("SELECT * FROM users");
+    resetStatementTimeoutMetrics();
   });
 });

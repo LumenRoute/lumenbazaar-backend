@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["metrics"]
 }
 
 datasource db {
@@ -24,6 +25,7 @@ model Seller {
   paymentAttempts             PaymentAttempt[]
   paymentSessions             PaymentSession[]
   receipts                    Receipt[]
+  receiptCorrections          ReceiptCorrection[]
   catalogEvents               CatalogEvent[]
   mcpServers                  McpServer[]
   searchDocuments             SearchDocument[]
@@ -133,6 +135,7 @@ model Resource {
   paymentAttempts     PaymentAttempt[]
   paymentSessions     PaymentSession[]
   receipts            Receipt[]
+  receiptCorrections  ReceiptCorrection[]
   catalogEvents       CatalogEvent[]
   mcpTools            McpTool[]
   searchDocument      SearchDocument?
@@ -261,11 +264,38 @@ model Receipt {
   paymentAttempt   PaymentAttempt @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
   resource         Resource?      @relation(fields: [resourceId], references: [id], onDelete: SetNull)
   seller           Seller?        @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+  corrections      ReceiptCorrection[]
 
   @@index([network, status])
   @@index([sellerId, status])
   @@index([resourceId, status])
   @@index([transactionHash])
+  @@index([correlationId])
+}
+
+// Append-only revisions of a finalized receipt's attribution metadata. Finalized
+// Receipt rows are locked by database triggers; the highest revision is the
+// current attribution. Settlement facts cannot be corrected.
+model ReceiptCorrection {
+  id            String    @id @default(cuid())
+  receiptId     String
+  revision      Int
+  evidenceHash  String // Must equal Receipt.evidenceHash (enforced by trigger)
+  resourceId    String?
+  sellerId      String?
+  reasonCode    String    @db.VarChar(64)
+  reasonNote    String?   @db.VarChar(500)
+  actorId       String
+  actorType     String
+  correlationId String    @db.VarChar(64)
+  createdAt     DateTime  @default(now())
+  receipt       Receipt   @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  resource      Resource? @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  seller        Seller?   @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@unique([receiptId, revision])
+  @@index([resourceId])
+  @@index([sellerId])
   @@index([correlationId])
 }
 
@@ -630,6 +660,7 @@ model PrivilegedMutationAudit {
   targetId String
   targetType String
   reason String
+  reasonNote String? @db.VarChar(500)
   correlationId String
   outcome String
   previousHash String
@@ -653,6 +684,12 @@ model PaymentStateTransitionAudit {
   @@index([correlationId])
   @@index([priorStatus, nextStatus])
   @@index([timestamp])
+}
+
+model CatalogVersion {
+  id        String   @id
+  version   BigInt   @default(0)
+  updatedAt DateTime @updatedAt
 }
 
 // Moderation appeal lifecycle (issue #149). A seller may appeal a
@@ -704,4 +741,28 @@ model ResourceModerationAppealTransition {
 
   @@unique([appealId, idempotencyKey])
   @@index([appealId, createdAt])
+}
+
+// Tracks the lifecycle of a full catalog reindex run. At most one run may be
+// in the "running" state at a time (enforced by a partial unique index in the
+// migration). Cursor is updated after each committed batch so a restarted
+// worker resumes from the last checkpoint rather than starting over.
+// leaseExpiresAt is used to detect stale (crashed) runs for takeover.
+model CatalogReindexRun {
+  id              String    @id @default(cuid())
+  status          String    @default("running") // running, completed, failed, cancelled
+  cursor          String?   // Last resource id committed; null means start-of-catalog
+  indexedCount    Int       @default(0)
+  failedCount     Int       @default(0)
+  batchSize       Int       @default(50)
+  workerId        String    // Identity of the worker instance holding the lease
+  leaseExpiresAt  DateTime  // Heartbeat deadline; stale if now > leaseExpiresAt
+  cancelledAt     DateTime?
+  cancelledBy     String?   // Actor that requested cancellation
+  completedAt     DateTime?
+  startedAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status, leaseExpiresAt]) // Stale-lease queries
+  @@index([startedAt])
 }

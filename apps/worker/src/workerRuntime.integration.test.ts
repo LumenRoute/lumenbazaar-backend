@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { loadConfig } from "@lumenbazaar/shared";
+import { resetPaymentEvidence } from "@lumenbazaar/testkit";
 
 import { BullMqWorkerBackend } from "./worker.js";
 
@@ -21,9 +22,7 @@ describeRuntime("hosted worker runtime", () => {
 
   it("starts and stops BullMQ against real PostgreSQL and Redis", async () => {
     process.env.DATABASE_URL = databaseUrl;
-    await client.receipt.deleteMany();
-    await client.settlement.deleteMany();
-    await client.paymentAttempt.deleteMany();
+    await resetPaymentEvidence(client);
     const backend = new BullMqWorkerBackend(
       loadConfig({ REDIS_URL: redisUrl ?? "redis://integration-test-is-disabled" })
     );

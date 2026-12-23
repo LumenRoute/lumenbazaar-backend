@@ -1,8 +1,10 @@
+import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
 import {
   type AppConfig,
-  createPrismaClient,
+  createPrismaClientForWorkload,
+  createQueueReadinessProbe,
   listConfiguredNetworks,
   localIssuerPublicKey
 } from "@lumenbazaar/shared";
@@ -242,7 +244,7 @@ export function createRuntimeReadinessProbes(
           }
         }),
     async database() {
-      const client = createPrismaClient(config.databaseUrl);
+      const client = createPrismaClientForWorkload(config.databaseUrl, config, "maintenance");
       try {
         await client.$queryRawUnsafe("SELECT 1");
       } finally {
@@ -250,16 +252,36 @@ export function createRuntimeReadinessProbes(
       }
     },
     async redis() {
-      const client = new Redis(config.redisUrl, {
+      const connectionOptions = {
         connectTimeout: probeTimeoutMs,
         enableOfflineQueue: false,
         lazyConnect: true,
-        maxRetriesPerRequest: 0
-      });
+        maxRetriesPerRequest: null
+      } as const;
+      const client = new Redis(config.redisUrl, connectionOptions);
+      let queueConnection: Redis | undefined;
+      let queue: Queue | undefined;
       try {
         await client.connect();
         await client.ping();
+
+        // A PING only proves Redis answers. Queue readiness additionally
+        // requires a real BullMQ queue operation to succeed so readiness fails
+        // while queue commands/storage are unavailable, independently of
+        // process liveness.
+        queueConnection = new Redis(config.redisUrl, connectionOptions);
+        queue = new Queue("resource-indexing", { connection: queueConnection });
+        const readiness = await createQueueReadinessProbe([{ name: "resource-indexing", queue }], {
+          timeoutMs: probeTimeoutMs
+        }).check();
+        if (!readiness.ok) {
+          throw new ProbeUnavailableError("queue_operation_failed");
+        }
       } finally {
+        if (queue !== undefined) {
+          await queue.close().catch(() => undefined);
+        }
+        queueConnection?.disconnect();
         client.disconnect();
       }
     },
@@ -288,7 +310,7 @@ export function createRuntimeReadinessProbes(
       }
     },
     async migrations() {
-      const client = createPrismaClient(config.databaseUrl);
+      const client = createPrismaClientForWorkload(config.databaseUrl, config, "maintenance");
       try {
         const rows = await client.$queryRawUnsafe<
           Array<{
@@ -354,7 +376,8 @@ async function runProbe(probe: () => Promise<void>, timeoutMs: number): Promise<
       return { status: "timeout", latencyMs, reason: "probe_timeout" };
     }
     // Drop raw error messages — never surface hostnames, credentials, or stack traces.
-    return { status: "unavailable", latencyMs, reason: "dependency_check_failed" };
+    const reason = err instanceof ProbeUnavailableError ? err.reason : "dependency_check_failed";
+    return { status: "unavailable", latencyMs, reason };
   }
 }
 
@@ -362,6 +385,13 @@ class ProbeTimeoutError extends Error {
   constructor() {
     super("Probe timeout");
     this.name = "ProbeTimeoutError";
+  }
+}
+
+class ProbeUnavailableError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+    this.name = "ProbeUnavailableError";
   }
 }
 

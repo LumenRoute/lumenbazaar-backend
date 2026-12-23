@@ -1,6 +1,8 @@
+import { type Prisma, type PrismaClient } from "@prisma/client";
 import { type Job } from "bullmq";
 
 import { getPrismaClient, redactSensitiveText } from "@lumenbazaar/shared";
+import { receiptEvidenceHash } from "@lumenbazaar/stellar-payments";
 
 export type ReceiptFinalizerJobData = {
   action: "finalize_pending" | "finalize_by_settlement" | "retry_failed";
@@ -8,15 +10,24 @@ export type ReceiptFinalizerJobData = {
   maxAge?: number;
 };
 
+const withSettlement = {
+  paymentAttempt: { include: { settlement: true } }
+} satisfies Prisma.ReceiptInclude;
+
+type ReceiptWithSettlement = Prisma.ReceiptGetPayload<{ include: typeof withSettlement }>;
+
 /**
  * Receipt Finalizer Worker
  * Finalizes receipts based on settlement and payment confirmation status
  */
-export async function handleReceiptFinalizer(job: Job<ReceiptFinalizerJobData>) {
+export async function handleReceiptFinalizer(
+  job: Job<ReceiptFinalizerJobData>,
+  dependencies: { db?: PrismaClient } = {}
+) {
   const { action, settlementId, maxAge = 3600000 } = job.data; // Default 1 hour
 
   try {
-    const db = getPrismaClient();
+    const db = dependencies.db ?? getPrismaClient();
 
     if (action === "finalize_pending") {
       job.log("Processing pending receipts");
@@ -26,34 +37,15 @@ export async function handleReceiptFinalizer(job: Job<ReceiptFinalizerJobData>) 
         where: {
           status: "pending"
         },
-        include: {
-          paymentAttempt: {
-            include: {
-              settlement: true
-            }
-          }
-        },
+        include: withSettlement,
         take: 100
       });
 
       let finalizedCount = 0;
       for (const receipt of receipts) {
         try {
-          const settlement = receipt.paymentAttempt?.settlement;
-
-          // If settlement is confirmed, finalize the receipt
-          if (settlement && settlement.status === "confirmed") {
-            await db.receipt.update({
-              where: { id: receipt.id },
-              data: {
-                status: "finalized",
-                ledger: settlement.ledger,
-                settledAt: settlement.settledAt
-              }
-            });
-
+          if (await finalizeReceipt(db, job, receipt)) {
             finalizedCount++;
-            job.log(`Finalized receipt ${receipt.id} from settlement ${settlement.id}`);
           }
         } catch (err) {
           const errorMsg = redactSensitiveText(err instanceof Error ? err.message : String(err));
@@ -75,24 +67,13 @@ export async function handleReceiptFinalizer(job: Job<ReceiptFinalizerJobData>) 
           throw new Error(`Settlement not found: ${settlementId}`);
         }
 
-        // Update receipt status if settlement is confirmed
-        if (settlement.status === "confirmed") {
-          const receipt = await db.receipt.findUnique({
-            where: { paymentAttemptId: settlement.paymentAttemptId }
-          });
+        const receipt = await db.receipt.findUnique({
+          where: { paymentAttemptId: settlement.paymentAttemptId },
+          include: withSettlement
+        });
 
-          if (receipt && receipt.status !== "finalized") {
-            await db.receipt.update({
-              where: { id: receipt.id },
-              data: {
-                status: "finalized",
-                ledger: settlement.ledger,
-                settledAt: settlement.settledAt
-              }
-            });
-
-            job.log(`Finalized receipt ${receipt.id}`);
-          }
+        if (receipt && receipt.status !== "finalized") {
+          await finalizeReceipt(db, job, receipt);
         }
       }
     } else if (action === "retry_failed") {
@@ -103,13 +84,7 @@ export async function handleReceiptFinalizer(job: Job<ReceiptFinalizerJobData>) 
         where: {
           status: "failed"
         },
-        include: {
-          paymentAttempt: {
-            include: {
-              settlement: true
-            }
-          }
-        },
+        include: withSettlement,
         take: 50
       });
 
@@ -125,23 +100,8 @@ export async function handleReceiptFinalizer(job: Job<ReceiptFinalizerJobData>) 
             continue;
           }
 
-          const settlement = receipt.paymentAttempt?.settlement;
-
-          // If settlement is now confirmed, update receipt status
-          if (settlement && settlement.status === "confirmed") {
-            await db.receipt.update({
-              where: { id: receipt.id },
-              data: {
-                status: "finalized",
-                ledger: settlement.ledger,
-                settledAt: settlement.settledAt,
-                failureCode: null,
-                failureReason: null
-              }
-            });
-
+          if (await finalizeReceipt(db, job, receipt)) {
             retriedCount++;
-            job.log(`Recovered receipt ${receipt.id} from settlement ${settlement.id}`);
           }
         } catch (err) {
           const errorMsg = redactSensitiveText(err instanceof Error ? err.message : String(err));
@@ -156,4 +116,63 @@ export async function handleReceiptFinalizer(job: Job<ReceiptFinalizerJobData>) 
     job.log(`Receipt finalizer job failed: ${errorMsg}`);
     throw err;
   }
+}
+
+/**
+ * Finalizes one receipt from its confirmed settlement. Finalized rows are
+ * immutable in the database, so this write must be complete and correct: the
+ * chain evidence and its hash are set together, and a receipt that is missing
+ * evidence or disagrees with its settlement is left untouched.
+ */
+async function finalizeReceipt(
+  db: PrismaClient,
+  job: Job<ReceiptFinalizerJobData>,
+  receipt: ReceiptWithSettlement
+): Promise<boolean> {
+  const { settlement, ...attempt } = receipt.paymentAttempt;
+  if (settlement === null || settlement.status !== "confirmed") {
+    return false;
+  }
+
+  if (
+    settlement.transactionHash === null ||
+    settlement.ledger === null ||
+    settlement.settledAt === null
+  ) {
+    job.log(`Receipt ${receipt.id} not finalized: settlement evidence is incomplete`);
+    return false;
+  }
+
+  if (
+    receipt.network !== settlement.network ||
+    receipt.assetCode !== settlement.assetCode ||
+    receipt.assetIssuer !== settlement.assetIssuer ||
+    !receipt.amount.equals(settlement.amount)
+  ) {
+    job.log(`Receipt ${receipt.id} not finalized: it contradicts settlement ${settlement.id}`);
+    return false;
+  }
+
+  // Claim on the status that was read, so a concurrent finalization wins once.
+  const { count } = await db.receipt.updateMany({
+    where: { id: receipt.id, status: receipt.status },
+    data: {
+      status: "finalized",
+      transactionHash: settlement.transactionHash,
+      ledger: settlement.ledger,
+      settledAt: settlement.settledAt,
+      failureCode: null,
+      failureReason: null,
+      evidenceHash: receiptEvidenceHash(attempt, {
+        ...settlement,
+        amount: settlement.amount.toString()
+      })
+    }
+  });
+  if (count === 0) {
+    return false;
+  }
+
+  job.log(`Finalized receipt ${receipt.id} from settlement ${settlement.id}`);
+  return true;
 }

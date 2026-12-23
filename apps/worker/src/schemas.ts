@@ -23,7 +23,7 @@ import { z } from "zod";
 // Version Constants
 // ============================================================================
 
-export const JOB_SCHEMA_VERSION = "1.0.0";
+export const JOB_SCHEMA_VERSION = "1.1.0";
 
 // Schema IDs for each job type
 export const schemaIds = {
@@ -35,7 +35,8 @@ export const schemaIds = {
   stalePaymentCleanup: "stale-payment-cleanup",
   webhookDelivery: "webhook-delivery",
   outboxRelay: "outbox-relay",
-  outboxCleanup: "outbox-cleanup"
+  outboxCleanup: "outbox-cleanup",
+  catalogReindex: "catalog-reindex"
 } as const;
 
 export type SchemaId = (typeof schemaIds)[keyof typeof schemaIds];
@@ -182,6 +183,34 @@ export const outboxCleanupSchemaV1 = z.object({
 
 export type OutboxCleanupPayload = z.infer<typeof outboxCleanupSchemaV1>;
 
+/**
+ * Catalog reindex job - performs a resumable full reindex of the catalog.
+ * Each invocation processes one batch and updates a persistent run record so
+ * a restarted worker can resume from the last committed cursor rather than
+ * starting over. Only one "running" run is allowed at a time.
+ */
+export const catalogReindexSchemaV1 = z.object({
+  action: z
+    .enum(["full_reindex", "cancel_reindex"])
+    .describe("full_reindex: process a batch; cancel_reindex: stop the run"),
+  runId: z
+    .string()
+    .max(128)
+    .optional()
+    .describe("Run ID to resume or cancel; omit to start or find the active run"),
+  cancelledBy: z
+    .string()
+    .optional()
+    .describe("Actor requesting cancellation (required for cancel_reindex)"),
+  batchSize: z.number().int().min(1).max(500).optional().describe("Resources per batch"),
+  workerId: z
+    .string()
+    .optional()
+    .describe("Worker instance identity; generated if not supplied")
+});
+
+export type CatalogReindexPayload = z.infer<typeof catalogReindexSchemaV1>;
+
 // ============================================================================
 // Schema Registry
 // ============================================================================
@@ -217,6 +246,9 @@ export const schemaRegistry = {
   },
   [schemaIds.outboxCleanup]: {
     v1: outboxCleanupSchemaV1
+  },
+  [schemaIds.catalogReindex]: {
+    v1: catalogReindexSchemaV1
   }
 } as const;
 
@@ -227,6 +259,12 @@ export const schemaRegistry = {
 /**
  * Job payload envelope that wraps all job data with versioning information.
  * Every job in the queue contains this envelope.
+ *
+ * Lineage tracking fields:
+ * - lineageId: Opaque UUID identifying a workflow. Same across all parent/child/retry jobs.
+ *   Enables operators to follow payment or catalog workflows. Absent in jobs enqueued before feature.
+ * - parentJobId: BullMQ job ID of immediate parent (for child/retry jobs only).
+ *   Prevents unbounded ancestry chains. Omitted for root jobs.
  */
 export const jobEnvelopeSchema = z.object({
   schemaVersion: z.string().describe("Semantic version of the payload schema"),
@@ -236,7 +274,9 @@ export const jobEnvelopeSchema = z.object({
   payload: z
     .record(z.string(), z.unknown())
     .describe("Job payload (validated against schemaId schema)"),
-  traceparent: z.string().optional().describe("W3C Trace Context for distributed tracing")
+  traceparent: z.string().optional().describe("W3C Trace Context for distributed tracing"),
+  lineageId: z.string().optional().describe("Opaque workflow lineage ID (UUID). Same across all jobs in workflow."),
+  parentJobId: z.string().max(128).optional().describe("BullMQ job ID of immediate parent (child/retry jobs only)")
 });
 
 export type JobEnvelope = z.infer<typeof jobEnvelopeSchema>;
@@ -259,6 +299,7 @@ export type PayloadBySchemaId = {
   [schemaIds.webhookDelivery]: WebhookDeliveryPayload;
   [schemaIds.outboxRelay]: OutboxRelayPayload;
   [schemaIds.outboxCleanup]: OutboxCleanupPayload;
+  [schemaIds.catalogReindex]: CatalogReindexPayload;
 };
 
 /**
@@ -273,7 +314,8 @@ export type AnyJobPayload =
   | StalePaymentCleanupPayload
   | WebhookDeliveryPayload
   | OutboxRelayPayload
-  | OutboxCleanupPayload;
+  | OutboxCleanupPayload
+  | CatalogReindexPayload;
 
 /**
  * Quarantine reason enumeration.
@@ -290,6 +332,7 @@ export enum QuarantineReason {
 /**
  * Quarantine job data structure.
  * Sent to dead-letter queue when validation fails.
+ * Preserves lineage context for correlation during investigation.
  */
 export const quarantineJobDataSchema = z.object({
   sourceJobId: z.string().describe("Original job ID"),
@@ -309,7 +352,9 @@ export const quarantineJobDataSchema = z.object({
     .optional()
     .describe("Zod validation errors if applicable"),
   timestamp: z.string().datetime().describe("ISO 8601 timestamp when quarantined"),
-  traceparent: z.string().optional().describe("W3C Trace Context for correlation")
+  traceparent: z.string().optional().describe("W3C Trace Context for correlation"),
+  lineageId: z.string().optional().describe("Workflow lineage ID for correlation"),
+  parentJobId: z.string().optional().describe("Parent job ID for correlation")
 });
 
 export type QuarantineJobData = z.infer<typeof quarantineJobDataSchema>;

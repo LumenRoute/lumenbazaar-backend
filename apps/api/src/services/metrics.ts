@@ -1,6 +1,10 @@
 import { Counter, Gauge, Histogram, Registry } from "prom-client";
 
 import {
+  getSlowQueryMetrics,
+  getStatementTimeoutMetrics,
+  getDatabasePoolTimeoutCount,
+  getPrismaPoolMetrics,
   getTransactionRetryMetrics,
   type SchemaCacheEvent,
   type SchemaCacheMetrics,
@@ -9,6 +13,7 @@ import {
   webhookRejectionReasons,
   webhookSaturationReasons
 } from "@lumenbazaar/shared";
+import { formatDatabasePoolMetrics } from "./databasePoolMetrics.js";
 
 export const knownQueues = [
   "settlement-confirmation",
@@ -76,6 +81,17 @@ type SettlementStats = {
 
 export function createMetricsService(): MetricsService {
   const registry = new Registry();
+  let lastPoolTimeoutCount = 0;
+  const poolTimeouts = new Counter({
+    name: "lumenbazaar_db_pool_timeouts_total",
+    help: "Database operations that timed out waiting for a pool connection.",
+    registers: [registry]
+  });
+  const poolMetricsAvailable = new Gauge({
+    name: "lumenbazaar_db_pool_metrics_available",
+    help: "Whether database pool metrics were available at the last scrape.",
+    registers: [registry]
+  });
   const settlementStats = new Map<string, SettlementStats>();
   const uptime = new Gauge({
     name: "lumenbazaar_api_uptime_seconds",
@@ -199,6 +215,24 @@ export function createMetricsService(): MetricsService {
     labelNames: ["operation", "conflict", "outcome"] as const,
     registers: [registry]
   });
+  const slowQueryDuration = new Histogram({
+    name: "lumenbazaar_db_slow_query_seconds",
+    help: "Database queries exceeding 80% of the statement timeout, by bounded operation and workload.",
+    labelNames: ["operation", "workload"] as const,
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5],
+    registers: [registry]
+  });
+  // Mirrors the shared statement-timeout counters at collect time (same pattern
+  // as transactionRetries) so repeated scrapes never double-count cumulative totals.
+  const statementTimeouts = new Gauge({
+    name: "lumenbazaar_db_statement_timeouts_total",
+    help: "Database statement timeouts by bounded operation, workload, and reason.",
+    labelNames: ["operation", "workload", "reason"] as const,
+    registers: [registry]
+  });
+  // Tracks how many slow-query samples were already exported per bounded label
+  // pair so repeated scrapes only observe newly recorded slow queries.
+  const exportedSlowQueryCounts = new Map<string, number>();
 
   /**
    * Clock skew monitoring (issue #221).
@@ -271,13 +305,43 @@ export function createMetricsService(): MetricsService {
   return {
     async collect() {
       uptime.set(process.uptime());
+      const timeoutCount = getDatabasePoolTimeoutCount();
+      poolTimeouts.inc(Math.max(0, timeoutCount - lastPoolTimeoutCount));
+      lastPoolTimeoutCount = timeoutCount;
+      let poolMetrics = "";
+      try {
+        const raw = await getPrismaPoolMetrics();
+        if (raw !== undefined) poolMetrics = formatDatabasePoolMetrics(raw);
+      } catch {
+        // Metrics collection must not interrupt the rest of the scrape.
+      }
+      poolMetricsAvailable.set(poolMetrics.length > 0 ? 1 : 0);
       for (const metric of getTransactionRetryMetrics()) {
         transactionRetries.set(
           { operation: metric.operation, conflict: metric.conflict, outcome: metric.outcome },
           metric.count
         );
       }
+      for (const metric of getSlowQueryMetrics()) {
+        const key = `${metric.operation}|${metric.workload}`;
+        const previousCount = exportedSlowQueryCounts.get(key) ?? 0;
+        const delta = metric.count < previousCount ? metric.count : metric.count - previousCount;
+        for (let i = 0; i < delta; i += 1) {
+          slowQueryDuration.observe(
+            { operation: metric.operation, workload: metric.workload },
+            metric.durationMs / 1000
+          );
+        }
+        exportedSlowQueryCounts.set(key, metric.count);
+      }
+      for (const metric of getStatementTimeoutMetrics()) {
+        statementTimeouts.set(
+          { operation: metric.operation, workload: metric.workload, reason: metric.reason },
+          metric.count
+        );
+      }
       return registry.metrics();
+      return (await registry.metrics()) + poolMetrics;
     },
     observeVerifyLatency(network, durationMs) {
       verifyLatency.observe({ network: safeNetwork(network) }, toSeconds(durationMs));

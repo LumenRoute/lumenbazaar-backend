@@ -11,6 +11,11 @@ import {
   type NetworkId
 } from "@lumenbazaar/shared";
 
+import {
+  assertSigningPayloadWithinLimits,
+  wrapFacilitatorSignerWithLimits
+} from "./signingRequestLimits.js";
+
 export type SignerSecretSnapshot = {
   secret: string;
   version: string;
@@ -356,6 +361,8 @@ export class KmsFacilitatorSignerProvider implements FacilitatorSignerProvider {
       address,
       network,
       sign: async (payload: Uint8Array) => {
+        // Reject oversize payloads before the KMS provider is invoked.
+        assertSigningPayloadWithinLimits(payload);
         try {
           return await this.withTimeout(adapter.sign(payload), "KMS signing timed out.");
         } catch (error) {
@@ -652,7 +659,8 @@ export class EnvironmentFacilitatorSignerProvider implements FacilitatorSignerPr
     if (signer.address !== this.options.expectedAddress) {
       throw signerUnavailable("Facilitator signer address does not match configuration.");
     }
-    return signer;
+    // Every signing input is size-checked before the key is used.
+    return wrapFacilitatorSignerWithLimits(signer);
   }
 
   private async readManagedSnapshot(): Promise<SignerSecretSnapshot> {

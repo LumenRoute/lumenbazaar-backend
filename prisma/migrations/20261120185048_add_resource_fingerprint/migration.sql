@@ -21,7 +21,6 @@ CREATE TABLE "ResourceFingerprint" (
   "version" INTEGER NOT NULL DEFAULT 1,
   "hash" TEXT NOT NULL,
   "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "resource" "Resource"("id") ON DELETE CASCADE,
 
   CONSTRAINT "ResourceFingerprint_resourceId_fkey" FOREIGN KEY ("resourceId") REFERENCES "Resource" ("id") ON DELETE CASCADE
 );
@@ -50,7 +49,6 @@ CREATE TABLE "ResourceDuplicateFlag" (
   "resolution" TEXT, -- Free text note on resolution
   "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "resource" "Resource"("id") ON DELETE CASCADE,
 
   CONSTRAINT "ResourceDuplicateFlag_resourceId_fkey" FOREIGN KEY ("resourceId") REFERENCES "Resource" ("id") ON DELETE CASCADE
 );

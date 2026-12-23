@@ -1,6 +1,12 @@
 import { type Job } from "bullmq";
+import { type PrismaClient } from "@prisma/client";
 
 import { getPrismaClient, PURGE_BATCH_SIZE, type AppConfig } from "@lumenbazaar/shared";
+import {
+  getMaintenancePrismaClient,
+  PURGE_BATCH_SIZE,
+  type AppConfig
+} from "@lumenbazaar/shared";
 
 /**
  * Resource purge worker: deterministically purges soft-deleted resources
@@ -18,9 +24,10 @@ export type ResourcePurgeJobData = {
 
 export async function handleResourcePurge(
   job: Job<ResourcePurgeJobData>,
-  config: AppConfig
+  config: AppConfig,
+  dependencies: { db?: PrismaClient } = {}
 ): Promise<void> {
-  const db = getPrismaClient();
+  const db = dependencies.db ?? getMaintenancePrismaClient(config);
   const logger = {
     info: (msg: string, data?: Record<string, unknown>) => {
       console.log(JSON.stringify({ level: "info", event: msg, ...data }));

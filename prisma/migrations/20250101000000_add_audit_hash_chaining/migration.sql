@@ -32,7 +32,7 @@ WHERE "AuditLog".id = numbered_records.id;
 -- For now, fill with placeholder; application must compute on first checkpoint
 
 -- For records with no sequenceNumber (shouldn't exist after backfill), use default
-UPDATE "AuditLog" SET "sequenceNumber" = "AuditLog_sequenceNumber_seq".nextval
+UPDATE "AuditLog" SET "sequenceNumber" = nextval('"AuditLog_sequenceNumber_seq"')
 WHERE "sequenceNumber" IS NULL;
 
 -- Make sequenceNumber required and unique

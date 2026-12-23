@@ -3,6 +3,7 @@ import { type Job } from "bullmq";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { disconnectPrismaClient, loadConfig } from "@lumenbazaar/shared";
+import { resetPaymentEvidence } from "@lumenbazaar/testkit";
 
 import {
   handleSettlementConfirmation,
@@ -24,9 +25,7 @@ describePostgres("settlement reconciliation", () => {
 
   beforeEach(async () => {
     await client.auditLog.deleteMany();
-    await client.receipt.deleteMany();
-    await client.settlement.deleteMany();
-    await client.paymentAttempt.deleteMany();
+    await resetPaymentEvidence(client);
   });
 
   afterAll(async () => {

@@ -1,4 +1,5 @@
 import { LumenError, type AppConfig } from "@lumenbazaar/shared";
+import { stellarRequestTimeouts } from "./requestDeadline.js";
 
 /**
  * Bounded Horizon history traversal.
@@ -400,7 +401,7 @@ export async function fetchHorizonHistoryPage<T>(
   const fetchFn = options.fetchFn ?? fetch;
   let response: Response;
   try {
-    response = await fetchFn(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 5_000) });
+    response = await fetchFn(url, { signal: AbortSignal.timeout(options.timeoutMs ?? stellarRequestTimeouts.history) });
   } catch {
     throw new LumenError("SETTLEMENT_FAILED", "Horizon history request failed.", {
       details: { stage: "horizon_traversal" }

@@ -127,7 +127,7 @@ The `/ready` endpoint never returns:
 - Credentials, passwords, tokens, or signing keys
 - Stack traces
 
-Errors are always mapped to stable reason codes: `dependency_check_failed` or `probe_timeout`. This is enforced at the service layer — individual probes may throw descriptive errors, but those are classified and discarded before the response is built.
+Errors are always mapped to stable reason codes: `dependency_check_failed`, `queue_operation_failed`, `queue_operation_timeout`, or `probe_timeout`. This is enforced at the service layer - individual probes may throw descriptive errors, but those are classified and discarded before the response is built.
 
 ---
 
@@ -143,6 +143,18 @@ Errors are always mapped to stable reason codes: `dependency_check_failed` or `p
 | Secret providers | Startup secret-provider checks (see below) | Summarises the startup checks; no I/O at request time     |
 | Migrations       | `_prisma_migrations` query                 | Checks all required migrations are applied                |
 | Assets           | Config validation                          | Checks networks have real (non-placeholder) asset issuers |
+| Dependency       | Probe method                                                                       | Notes                                                                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL       | `SELECT 1` + disconnect                                                            | Uses a short-lived Prisma client                                                                                                                                                                   |
+| Redis            | `CONNECT` + `PING` + BullMQ `getJobCounts("waiting")` queue operation + disconnect | Readiness fails if the queue operation fails or times out, independently of process liveness (`/health` stays 200). ioredis with `maxRetriesPerRequest: null` on the short-lived probe connections |
+| Stellar RPC      | `getLatestLedger` JSON-RPC                                                         | Checks for a valid `result` field                                                                                                                                                                  |
+| Horizon          | `GET /`                                                                            | Checks for HTTP 2xx                                                                                                                                                                                |
+| Signer           | `assertReady()` + state check                                                      | Only probed when a payment adapter is enabled                                                                                                                                                      |
+| Secret providers | Startup secret-provider checks (see below)                                         | Summarises the startup checks; no I/O at request time                                                                                                                                              |
+| Migrations       | `_prisma_migrations` query                                                         | Checks all required migrations are applied                                                                                                                                                         |
+| Assets           | Config validation                                                                  | Checks networks have real (non-placeholder) asset issuers                                                                                                                                          |
+
+Redis queue connections log credential-redacted transition records (`event: "redis.connection.transition"`) for `connect`, `ready`, `error`, `close`, `reconnecting`, and `end`. Each record contains only the redacted target (`redis://host:port`, with userinfo, database path, and query removed), the bounded error code, and reconnect/transition counters. Raw Redis URLs, usernames, passwords, tokens, and error messages are never logged; `redactSensitiveText` also strips `redis://` and `rediss://` URLs from arbitrary log text. Worker-side job queue readiness is probed with read-only `getJobCounts("waiting")` calls across every required queue and fails closed if any queue operation throws or times out, so process liveness is never confused with queue health.
 
 ---
 
