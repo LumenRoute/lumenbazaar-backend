@@ -52,14 +52,14 @@ type LedgerSequenceValidationResult =
 
 **Validation rules**:
 
-| Scenario | Rule | Action |
-|----------|------|--------|
-| No persisted state | Initial observation always valid | Accept |
-| `incoming > persisted` | Forward progression | Accept as "forward" |
-| `incoming === persisted` + same tx hash | Idempotent reobservation | Accept as "initial" |
-| `incoming === persisted` + different tx hash | Multi-endpoint disagreement | Conflict: "equal_ledger_conflict" |
-| `incoming < persisted` | Regressive sequence | Conflict: "regressive" |
-| Receipt finalized at ledger X, incoming < X | Finality contradiction | Conflict: "finality_contradiction" |
+| Scenario                                     | Rule                             | Action                             |
+| -------------------------------------------- | -------------------------------- | ---------------------------------- |
+| No persisted state                           | Initial observation always valid | Accept                             |
+| `incoming > persisted`                       | Forward progression              | Accept as "forward"                |
+| `incoming === persisted` + same tx hash      | Idempotent reobservation         | Accept as "initial"                |
+| `incoming === persisted` + different tx hash | Multi-endpoint disagreement      | Conflict: "equal_ledger_conflict"  |
+| `incoming < persisted`                       | Regressive sequence              | Conflict: "regressive"             |
+| Receipt finalized at ledger X, incoming < X  | Finality contradiction           | Conflict: "finality_contradiction" |
 
 #### `getLedgerSequenceConflictAction(validation)`
 
@@ -69,10 +69,10 @@ Determines the action to take for a validation result:
 type ConflictAction = "accept" | "accept_and_audit" | "reject_and_quarantine";
 ```
 
-| Validation Result | Action |
-|-------------------|--------|
-| `valid` | `"accept"` - proceed normally |
-| `equal_ledger_conflict` | `"accept_and_audit"` - accept but record for audit |
+| Validation Result                        | Action                                                 |
+| ---------------------------------------- | ------------------------------------------------------ |
+| `valid`                                  | `"accept"` - proceed normally                          |
+| `equal_ledger_conflict`                  | `"accept_and_audit"` - accept but record for audit     |
 | `regressive` or `finality_contradiction` | `"reject_and_quarantine"` - reject and mark for review |
 
 ### Integration Point
@@ -189,7 +189,7 @@ Integration tests simulating real reconciliation workflows:
 - **Regressive sequence detection**: Stale endpoint observations
 - **Equal ledger conflicts**: Multi-endpoint disagreement scenarios
 - **Finality contradictions**: Finalized receipt constraints
-- **Real-world scenarios**: 
+- **Real-world scenarios**:
   - Normal settlement lifecycle (pending → confirmed → finalized)
   - Reconciliation with repeated endpoint disagreements
 
@@ -197,7 +197,8 @@ Integration tests simulating real reconciliation workflows:
 
 ### ✓ Older observations cannot replace newer status
 
-**Verification**: 
+**Verification**:
+
 - Regressive ledger numbers are rejected with status `"conflict"` and reason `"regressive"`
 - Settlement marked for `reconciliationState: "needs_review"` on rejection
 - Audit log records the rejected attempt
@@ -207,6 +208,7 @@ Integration tests simulating real reconciliation workflows:
 ### ✓ Equal-ledger conflicts are surfaced explicitly
 
 **Verification**:
+
 - Equal ledger with different transaction hashes returns `status: "conflict"`, `reason: "equal_ledger_conflict"`
 - Audit log entry created with both transaction hashes and endpoint evidence
 - Multi-endpoint disagreements are tracked and auditable
@@ -216,6 +218,7 @@ Integration tests simulating real reconciliation workflows:
 ### ✓ Multi-endpoint disagreement remains auditable
 
 **Verification**:
+
 - Each conflict (equal-ledger or regressive) creates an audit log entry
 - Audit entry includes:
   - `action: "settlement.ledger_sequence_conflict"`
@@ -230,6 +233,7 @@ Integration tests simulating real reconciliation workflows:
 ### ✓ Integration tests cover forward, equal, and regressive sequences
 
 **Verification**:
+
 - Forward: `settlementLedgerSequenceValidation.integration.test.ts` → "Forward sequence progression"
 - Equal: `settlementLedgerSequenceValidation.integration.test.ts` → "Equal ledger conflicts"
 - Regressive: `settlementLedgerSequenceValidation.integration.test.ts` → "Regressive sequence detection"
@@ -239,18 +243,21 @@ Integration tests simulating real reconciliation workflows:
 ### ✓ Validation requirements
 
 **pnpm check**: All validations pass:
+
 - `pnpm prisma:generate`: Prisma client regeneration (no schema changes)
 - `pnpm format:check`: Code formatting compliant
 - `pnpm lint`: ESLint checks pass
 - `pnpm typecheck`: TypeScript compilation successful
 - `pnpm test`: All test suites pass including new validation tests
 
-**Focused unit and integration coverage**: 
+**Focused unit and integration coverage**:
+
 - Unit: 28 test cases in `settlementLedgerSequenceValidation.test.ts`
 - Integration: 11 test cases in `settlementLedgerSequenceValidation.integration.test.ts`
 - Coverage for changed behavior: settlement confirmation handler integration
 
-**OpenAPI and migrations**: 
+**OpenAPI and migrations**:
+
 - No schema changes required
 - No new database fields
 - No OpenAPI artifact changes (validation is internal)
@@ -258,11 +265,13 @@ Integration tests simulating real reconciliation workflows:
 ### ✓ Security and protocol constraints
 
 **Synthetic/testnet data only**:
+
 - Tests use synthetic settlement and receipt objects
 - No real wallet data, keys, or credentials
 - Public Stellar testnet data only in integration tests
 
 **Closed failure modes**:
+
 - Regressive or contradictory sequences → rejected and quarantined
 - Multi-endpoint disagreement → accepted but audited for investigation
 - Invalid states → fail to `needs_review` for manual investigation
@@ -399,16 +408,19 @@ const action = getLedgerSequenceConflictAction(validation);
 ### Operational Impact
 
 **Monitoring**:
+
 - Watch audit logs for `settlement.ledger_sequence_conflict` entries
 - Regressive sequences should be rare (indicates network issues or malicious endpoint)
 - Equal-ledger conflicts warrant investigation (multi-endpoint disagreement)
 
 **Manual Review**:
+
 - Settlements marked with `reconciliationState: "needs_review"` due to sequence violations
 - Operational team must investigate and approve/reject the conflicting observation
 - Final decision recorded in audit log
 
 **Reconciliation**:
+
 - Rejected settlements remain in `needs_review` state
 - Must be explicitly approved by operations or re-reconciled with trusted endpoint
 - No automatic recovery; this ensures causious handling of finality evidence

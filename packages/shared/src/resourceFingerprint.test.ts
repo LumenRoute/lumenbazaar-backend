@@ -28,9 +28,7 @@ describe("Resource Fingerprinting", () => {
     });
 
     it("produces deterministic hashes across multiple calls", () => {
-      const hashes = Array.from({ length: 5 }, () =>
-        computeResourceFingerprint(baseInputs).hash
-      );
+      const hashes = Array.from({ length: 5 }, () => computeResourceFingerprint(baseInputs).hash);
 
       const firstHash = hashes[0];
       expect(hashes.every((h) => h === firstHash)).toBe(true);
@@ -266,7 +264,7 @@ describe("Resource Fingerprinting", () => {
       };
 
       const duplicate: ResourceFingerprintInputs = {
-        ...original,
+        ...original
         // Name would be different but is not part of fingerprint
       };
 

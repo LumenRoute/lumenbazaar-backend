@@ -1,9 +1,9 @@
 /**
  * Job payload schemas for worker queue validation.
- * 
+ *
  * This module re-exports type definitions and schema registries from the worker
  * package to enable shared validation between API (enqueue) and worker (dequeue).
- * 
+ *
  * Both producers and consumers use the same schemas to validate payloads at
  * their respective boundaries, ensuring consistency and early error detection.
  */

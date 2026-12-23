@@ -17,12 +17,12 @@ export type StalePaymentCleanupJobData = {
 
 /**
  * Stale Payment Cleanup Worker
- * 
+ *
  * Enforces retention policy on payment records by:
  * 1. Marking stale received attempts as expired
  * 2. Recording retention of failed payments for audit trail
  * 3. Archiving old settled/confirmed payments
- * 
+ *
  * All operations are idempotent and auditable. No data is deleted.
  */
 export async function handleStalePaymentCleanup(
@@ -71,7 +71,6 @@ export async function handleStalePaymentCleanup(
     throw err;
   }
 }
-
 
 /**
  * Clean up expired payment attempts (older than retention window)
@@ -144,7 +143,9 @@ async function cleanupExpiredPayments(
           retries++;
           if (retries >= config.maxRetries) {
             const errorMsg = redaction.redactJobError(err);
-            job.log(`Failed to expire payment ${attempt.id} after ${config.maxRetries} retries: ${errorMsg}`);
+            job.log(
+              `Failed to expire payment ${attempt.id} after ${config.maxRetries} retries: ${errorMsg}`
+            );
           }
         }
       }

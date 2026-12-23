@@ -74,7 +74,18 @@ export class InMemoryAuditLogStore implements AuditLogStore {
 export class PrismaAuditLogStore implements AuditLogStore {
   constructor(private readonly db: PrismaClient) {}
 
-  async create(input: Omit<AuditLogRecord, "id" | "createdAt" | "sequenceNumber" | "digestVersion" | "recordHash" | "chainHash" | "predecessorHash">) {
+  async create(
+    input: Omit<
+      AuditLogRecord,
+      | "id"
+      | "createdAt"
+      | "sequenceNumber"
+      | "digestVersion"
+      | "recordHash"
+      | "chainHash"
+      | "predecessorHash"
+    >
+  ) {
     // Compute digest and hashes for the new record
     const digest = createAuditRecordDigest({
       id: input.id ?? randomUUID(),
@@ -97,7 +108,7 @@ export class PrismaAuditLogStore implements AuditLogStore {
     });
 
     const predecessorHash = previousRecord?.chainHash ?? "GENESIS";
-    
+
     // Sequence number will be auto-assigned by the database
     // We need to get it after insertion, so we'll use a transaction
     const row = await this.db.auditLog.create({
@@ -113,7 +124,11 @@ export class PrismaAuditLogStore implements AuditLogStore {
     });
 
     // Now compute chain hash with the actual sequence number
-    const chainHash = computeAuditChainHash(recordHash, predecessorHash, Number(row.sequenceNumber));
+    const chainHash = computeAuditChainHash(
+      recordHash,
+      predecessorHash,
+      Number(row.sequenceNumber)
+    );
 
     // Update with actual chain hash
     const updated = await this.db.auditLog.update({

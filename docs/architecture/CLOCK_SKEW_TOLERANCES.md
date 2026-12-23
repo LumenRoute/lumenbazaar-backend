@@ -15,6 +15,7 @@ All time-based validation must distinguish three error cases:
 Timestamp is older than the acceptable window for the operation.
 
 **Examples:**
+
 - Webhook signature is outside the 5-minute replay window
 - Payment authorization has expired
 - Receipt evidence is older than expected
@@ -32,6 +33,7 @@ Timestamp is older than the acceptable window for the operation.
 Timestamp is in the future beyond acceptable tolerance.
 
 **Examples:**
+
 - Webhook signature has a timestamp ahead of the verifier's clock
 - Payment signed with a future timestamp
 - Settlement receipt predates the settlement
@@ -49,6 +51,7 @@ Timestamp is in the future beyond acceptable tolerance.
 Timestamp cannot be parsed, is missing, malformed, non-numeric, out-of-range, or cryptographic verification failed. **This category MUST fail closed** (reject).
 
 **Examples:**
+
 - Timestamp field is missing
 - Timestamp is `NaN` or `null`
 - Timestamp is not valid ISO 8601
@@ -74,21 +77,23 @@ Timestamp cannot be parsed, is missing, malformed, non-numeric, out-of-range, or
 **Clock Injection:** Optional `clock` parameter (defaults to real `Date.now()`)
 
 **Logic:**
+
 ```
 1. Parse timestamp from ISO 8601 string
    - If parse fails → INDETERMINATE (fail closed)
-   
+
 2. Calculate age: (now - timestamp_ms) / 1000
    - If age < 0 → FUTURE
    - If age > 300 → STALE
    - Else → ACCEPT
-   
+
 3. Verify HMAC-SHA256 signature (constant-time comparison)
    - If signature fails → INDETERMINATE (fail closed)
    - Else → signature valid + timestamp window valid = ACCEPT
 ```
 
 **Test Matrix:**
+
 - Zero skew: timestamp now, just before, just after window
 - Positive skew (verifier ahead): at boundary, 1ms inside, 1ms outside
 - Negative skew (verifier behind): timestamp appears future
@@ -96,6 +101,7 @@ Timestamp cannot be parsed, is missing, malformed, non-numeric, out-of-range, or
 - Signature mismatch (indeterminate, not stale)
 
 **Boundary Constants:**
+
 ```typescript
 const WEBHOOK_REPLAY_WINDOW_SECONDS = 300;
 const WINDOW_MS = WEBHOOK_REPLAY_WINDOW_SECONDS * 1000; // 300,000 ms
@@ -113,6 +119,7 @@ const ONE_MS_OUTSIDE = WINDOW_MS + 1;
 **Status:** Not yet instrumented with injectable clock (Issue #115 phase 2).
 
 **Future Work:**
+
 - Add optional `clock` parameter to verification functions
 - Add explicit expiry window constant
 - Add test matrix for authorization expiry
@@ -126,6 +133,7 @@ const ONE_MS_OUTSIDE = WINDOW_MS + 1;
 **Status:** Uses fixed evidence encoding; no time-dependent validation logic currently.
 
 **Future Work:**
+
 - If evidence timestamps are added, add clock injection and test matrix
 
 ---
@@ -133,12 +141,14 @@ const ONE_MS_OUTSIDE = WINDOW_MS + 1;
 ### Payment Attempt and Settlement Status Checks
 
 **Locations:**
+
 - `packages/stellar-payments/src/settlement.ts`
 - `packages/stellar-payments/src/verification.ts`
 
 **Status:** Current logic does not use system time for business decisions (uses database-stored timestamps).
 
 **Future Work:**
+
 - If settlement reconciliation adds time-based SLAs, add clock injection and test matrix
 
 ---
@@ -151,10 +161,7 @@ All production code must accept an **optional, injectable clock parameter** for 
 /**
  * @param clock - Optional injected clock for testing (defaults to real Date.now())
  */
-export function myTimeBasedFunction(
-  input: SomeType,
-  clock?: Clock
-): Result {
+export function myTimeBasedFunction(input: SomeType, clock?: Clock): Result {
   const now = clock?.now() ?? Date.now();
   // ... use 'now' for all time decisions
 }
@@ -163,6 +170,7 @@ export function myTimeBasedFunction(
 **No global fake timers (e.g., `vi.useFakeTimers()`)** unless required by third-party libraries.
 
 **Always provide a default** to avoid changing existing behavior:
+
 ```typescript
 const now = clock?.now() ?? Date.now();
 ```
@@ -177,26 +185,26 @@ For each time-based decision, create a table-driven test:
 const testCases = [
   // Zero skew
   { name: "zero skew, timestamp now", clockOffsetMs: 0, expectedValid: true },
-  
+
   // Positive skew (verifier ahead)
-  { 
-    name: "positive skew, at boundary", 
+  {
+    name: "positive skew, at boundary",
     clockOffsetMs: WINDOW_MS,
     expectedValid: false,
     expectedErrorType: "stale"
   },
-  { 
+  {
     name: "positive skew, 1ms inside boundary",
     clockOffsetMs: WINDOW_MS - 1,
     expectedValid: true
   },
-  { 
+  {
     name: "positive skew, 1ms outside boundary",
     clockOffsetMs: WINDOW_MS + 1,
     expectedValid: false,
     expectedErrorType: "stale"
   },
-  
+
   // Negative skew (verifier behind)
   {
     name: "negative skew, timestamp in future",
@@ -204,9 +212,9 @@ const testCases = [
     expectedValid: false,
     expectedErrorType: "future"
   },
-  
+
   // Invalid cases
-  { 
+  {
     name: "malformed timestamp",
     timestamp: "not-a-date",
     expectedValid: false,
@@ -218,7 +226,7 @@ testCases.forEach(({name, clockOffsetMs, expectedValid, expectedErrorType}) => {
   it(`handles: ${name}`, () => {
     const clock = createFakeClock(Date.now() + clockOffsetMs);
     const result = myFunction(..., clock);
-    
+
     expect(result.valid).toBe(expectedValid);
     if (!expectedValid) {
       expect(result.errorType).toBe(expectedErrorType);
@@ -234,6 +242,7 @@ testCases.forEach(({name, clockOffsetMs, expectedValid, expectedErrorType}) => {
 ### Unit Tests
 
 All time-based functions must have:
+
 - Test for zero skew
 - Test for positive skew at, inside, and outside boundary
 - Test for negative skew (future detection)
@@ -243,6 +252,7 @@ All time-based functions must have:
 ### Integration Tests
 
 Run the full clock-skew test matrix:
+
 ```bash
 pnpm test packages/stellar-payments/src/clock-skew-verification.integration.test.ts
 ```

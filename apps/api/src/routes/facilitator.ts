@@ -176,7 +176,7 @@ export function registerFacilitatorRoutes(app: FastifyInstance, options: Facilit
         options.metrics?.recordReconciliation(network, "pending");
         throw error;
       }
-      
+
       options.metrics?.recordSettlementResult(network, "failed");
       options.metrics?.observeFinality(network, Date.now() - startedAt, "failed");
       if (

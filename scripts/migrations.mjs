@@ -24,8 +24,7 @@ const SCHEMA_PATH = "prisma/schema.prisma";
 const DEFAULT_MAINTENANCE_STATEMENT_TIMEOUT_MS = 30_000;
 const MAX_STATEMENT_TIMEOUT_MS = 2_147_483_647;
 const MAINTENANCE_DB_URL =
-  process.env.MAINTENANCE_DB_URL ||
-  "postgresql://postgres:postgres@localhost:5432/postgres";
+  process.env.MAINTENANCE_DB_URL || "postgresql://postgres:postgres@localhost:5432/postgres";
 
 function resolveMaintenanceTimeoutMs(env = process.env) {
   const raw =
@@ -83,9 +82,9 @@ function parsePostgresUrl(url) {
  */
 function buildPsqlCommand(url, query) {
   const params = parsePostgresUrl(url);
-  const pgpassFile = [
-    `${params.host}:${params.port}:*:${params.user}:${params.password}`
-  ].join(":");
+  const pgpassFile = [`${params.host}:${params.port}:*:${params.user}:${params.password}`].join(
+    ":"
+  );
 
   // Use PGPASSWORD environment variable to avoid password prompt
   return `PGPASSWORD="${params.password}" psql -h ${params.host} -p ${params.port} -U ${params.user} -d ${params.database} -c "${query}"`;
@@ -101,10 +100,7 @@ async function createTestDatabase(name = null) {
 
   console.log(`Creating disposable test database: ${dbName}`);
 
-  const createCommand = buildPsqlCommand(
-    MAINTENANCE_DB_URL,
-    `CREATE DATABASE ${dbName};`
-  );
+  const createCommand = buildPsqlCommand(MAINTENANCE_DB_URL, `CREATE DATABASE ${dbName};`);
 
   try {
     const { stdout, stderr } = await execAsync(createCommand);

@@ -487,7 +487,7 @@ export class PaymentSessionService {
       };
     } catch (error) {
       await this.store.updateSession(session.id, { status: "open" }).catch(() => undefined);
-      
+
       // Record the recovery transition from "settling" back to "open"
       try {
         await this.stateTransitionAudit.recordValidTransition(
@@ -505,7 +505,7 @@ export class PaymentSessionService {
       } catch {
         // If we can't record the recovery transition, still rethrow the settlement error
       }
-      
+
       throw error;
     }
   }

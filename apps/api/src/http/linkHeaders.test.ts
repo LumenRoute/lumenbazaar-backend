@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  generateLinkHeader,
-  updateCursorInUrl,
-  type LinkHeaderOptions
-} from "./linkHeaders.js";
+import { generateLinkHeader, updateCursorInUrl, type LinkHeaderOptions } from "./linkHeaders.js";
 
 describe("Link Header Generation", () => {
   describe("generateLinkHeader", () => {
@@ -61,7 +57,8 @@ describe("Link Header Generation", () => {
 
     it("preserves query parameters in link targets", () => {
       const options: LinkHeaderOptions = {
-        requestUrl: "http://api.example/v1/discovery/resources?network=stellar:testnet&asset=USDC&limit=10",
+        requestUrl:
+          "http://api.example/v1/discovery/resources?network=stellar:testnet&asset=USDC&limit=10",
         nextCursor: "next_xyz",
         previousCursor: null
       };
@@ -161,11 +158,11 @@ describe("Link Header Generation", () => {
     it("round-trips cursor values without double-encoding", () => {
       const originalUrl = "http://api.example/resources?limit=25";
       const cursor1 = "dGVzdF9jdXJzb3I_"; // base64url encoded
-      
+
       const urlWithCursor1 = updateCursorInUrl(originalUrl, cursor1);
       const extractedCursor1 = new URL(urlWithCursor1).searchParams.get("cursor");
       expect(extractedCursor1).toBe(cursor1);
-      
+
       // Update with a different cursor and verify no double-encoding
       const cursor2 = "YW5vdGhlcl9jdXJzb3I_";
       const urlWithCursor2 = updateCursorInUrl(urlWithCursor1, cursor2);
@@ -176,7 +173,8 @@ describe("Link Header Generation", () => {
 
   describe("Link header round-trip semantics", () => {
     it("preserves filter parameters when navigating pages", () => {
-      const baseUrl = "http://api.example/v1/discovery/resources?network=stellar:testnet&asset=USDC&type=http&sellerId=seller123&limit=25";
+      const baseUrl =
+        "http://api.example/v1/discovery/resources?network=stellar:testnet&asset=USDC&type=http&sellerId=seller123&limit=25";
       const nextCursor = "next_page_cursor";
       const prevCursor = "prev_page_cursor";
 
@@ -188,11 +186,11 @@ describe("Link Header Generation", () => {
 
       expect(linkHeader).toBeDefined();
       const links = linkHeader!.split(", ");
-      
+
       // Extract URLs from link header
       const nextUrl = links[0]!.match(/<([^>]+)>/)?.[1];
       const prevUrl = links[1]!.match(/<([^>]+)>/)?.[1];
-      
+
       expect(nextUrl).toContain("network=stellar:testnet");
       expect(nextUrl).toContain("asset=USDC");
       expect(nextUrl).toContain("type=http");
@@ -206,9 +204,11 @@ describe("Link Header Generation", () => {
     });
 
     it("opaque cursors remain unchanged through link header generation", () => {
-      const opaqueNextCursor = "eyJpZCI6InJlc291cmNlXzEyMyIsImNyZWF0ZWRBdCI6IjIwMjQtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImRlcHRoIjoyNX0";
-      const opaquePrevCursor = "eyJpZCI6InJlc291cmNlXzEyMyIsImNyZWF0ZWRBdCI6IjIwMjQtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImRlcHRoIjoyNH0";
-      
+      const opaqueNextCursor =
+        "eyJpZCI6InJlc291cmNlXzEyMyIsImNyZWF0ZWRBdCI6IjIwMjQtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImRlcHRoIjoyNX0";
+      const opaquePrevCursor =
+        "eyJpZCI6InJlc291cmNlXzEyMyIsImNyZWF0ZWRBdCI6IjIwMjQtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImRlcHRoIjoyNH0";
+
       const linkHeader = generateLinkHeader({
         requestUrl: "http://api.example/resources",
         nextCursor: opaqueNextCursor,
@@ -219,8 +219,12 @@ describe("Link Header Generation", () => {
       expect(linkHeader).toContain(`cursor=${opaqueNextCursor}`);
       expect(linkHeader).toContain(`cursor=${opaquePrevCursor}`);
       // Count occurrences: should be exactly 1 each
-      const nextOccurrences = (linkHeader!.match(new RegExp(`cursor=${opaqueNextCursor}`, "g")) || []).length;
-      const prevOccurrences = (linkHeader!.match(new RegExp(`cursor=${opaquePrevCursor}`, "g")) || []).length;
+      const nextOccurrences = (
+        linkHeader!.match(new RegExp(`cursor=${opaqueNextCursor}`, "g")) || []
+      ).length;
+      const prevOccurrences = (
+        linkHeader!.match(new RegExp(`cursor=${opaquePrevCursor}`, "g")) || []
+      ).length;
       expect(nextOccurrences).toBe(1);
       expect(prevOccurrences).toBe(1);
     });

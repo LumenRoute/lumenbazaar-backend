@@ -60,10 +60,12 @@ export async function handleSearchSync(
         } as Job<SearchDriftJobData>,
         {
           db,
-          repairQueues: dependencies.repairQueues,
-          resolveSellerStatus: dependencies.resolveSellerStatus,
-          metrics: dependencies.driftMetrics,
-          now: dependencies.now
+          ...(dependencies.repairQueues ? { repairQueues: dependencies.repairQueues } : {}),
+          ...(dependencies.resolveSellerStatus
+            ? { resolveSellerStatus: dependencies.resolveSellerStatus }
+            : {}),
+          ...(dependencies.driftMetrics ? { metrics: dependencies.driftMetrics } : {}),
+          ...(dependencies.now ? { now: dependencies.now } : {})
         }
       );
     } else if (action === "rebuild") {

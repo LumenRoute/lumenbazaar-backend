@@ -101,11 +101,7 @@ export class ReceiptVerificationService {
 
     const results = receipts.map((receipt) => {
       const settlement = receipt.paymentAttempt?.settlement || null;
-      const verificationResult = verifyReceiptEvidence(
-        receipt,
-        receipt.paymentAttempt,
-        settlement
-      );
+      const verificationResult = verifyReceiptEvidence(receipt, receipt.paymentAttempt, settlement);
 
       return {
         receiptId: receipt.id,

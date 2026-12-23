@@ -65,7 +65,9 @@ export function computeResourceFingerprint(inputs: ResourceFingerprintInputs): R
  * - Account IDs are left as-is (Stellar addresses are already canonical)
  * - Amounts are left as-is (already normalized by payment validation)
  */
-function normalizeFingerprinterInputs(inputs: ResourceFingerprintInputs): ResourceFingerprintInputs {
+function normalizeFingerprinterInputs(
+  inputs: ResourceFingerprintInputs
+): ResourceFingerprintInputs {
   return {
     sellerId: inputs.sellerId,
     url: inputs.url.toLowerCase(),

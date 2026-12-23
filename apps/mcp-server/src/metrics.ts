@@ -55,7 +55,15 @@ export type McpMetricsService = {
   startTool: (tool: string) => McpToolMetricTimer;
 };
 
-const knownRoutes = ["health", "mcp", "metrics", "ready", "schema", "version", "capabilities"] as const;
+const knownRoutes = [
+  "health",
+  "mcp",
+  "metrics",
+  "ready",
+  "schema",
+  "version",
+  "capabilities"
+] as const;
 export const KNOWN_MCP_TOOLS = [
   "call_paid_resource",
   "get_payment_receipt",

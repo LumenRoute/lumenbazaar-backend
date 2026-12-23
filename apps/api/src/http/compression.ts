@@ -94,11 +94,7 @@ export function registerCompressionMiddleware(
 /**
  * Compress buffer using specified encoding
  */
-async function compressBuffer(
-  buffer: Buffer,
-  encoding: string,
-  level: number
-): Promise<Buffer> {
+async function compressBuffer(buffer: Buffer, encoding: string, level: number): Promise<Buffer> {
   const gzip = promisify(require("node:zlib").gzip);
   const deflate = promisify(require("node:zlib").deflate);
 
@@ -111,7 +107,9 @@ async function compressBuffer(
       // Brotli requires Node 10.16+; gracefully degrade if unavailable
       try {
         const brotli = promisify(require("node:zlib").brotliCompress);
-        return brotli(buffer, { params: { [require("node:zlib").constants.BROTLI_PARAM_QUALITY]: level } });
+        return brotli(buffer, {
+          params: { [require("node:zlib").constants.BROTLI_PARAM_QUALITY]: level }
+        });
       } catch {
         // Fall back to gzip
         return gzip(buffer, { level });

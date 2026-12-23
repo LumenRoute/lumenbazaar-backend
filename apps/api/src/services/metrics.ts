@@ -7,7 +7,11 @@ import {
   getPrismaPoolMetrics,
   getTransactionRetryMetrics,
   type SchemaCacheEvent,
-  type SchemaCacheMetrics
+  type SchemaCacheMetrics,
+  type WebhookDeliveryTelemetrySnapshot,
+  webhookCircuitStates,
+  webhookRejectionReasons,
+  webhookSaturationReasons
 } from "@lumenbazaar/shared";
 import { formatDatabasePoolMetrics } from "./databasePoolMetrics.js";
 
@@ -18,7 +22,8 @@ export const knownQueues = [
   "conformance-runner",
   "network-health",
   "receipt-finalizer",
-  "stale-payment-cleanup"
+  "stale-payment-cleanup",
+  "webhook-delivery"
 ];
 
 export type MetricsService = {
@@ -66,6 +71,7 @@ export type MetricsService = {
    * 1 = alert active (threshold exceeded); 0 = alert inactive (normal).
    */
   setClockSkewAlert: (network: string, active: boolean) => void;
+  setWebhookDeliveryTelemetry?: (snapshot: WebhookDeliveryTelemetrySnapshot) => void;
 };
 
 type SettlementStats = {
@@ -254,6 +260,30 @@ export function createMetricsService(): MetricsService {
     labelNames: ["network"] as const,
     registers: [registry]
   });
+  const webhookInFlight = new Gauge({
+    name: "lumenbazaar_webhook_delivery_in_flight",
+    help: "Webhook deliveries currently in flight by bounded scope.",
+    labelNames: ["scope"] as const,
+    registers: [registry]
+  });
+  const webhookSaturation = new Gauge({
+    name: "lumenbazaar_webhook_delivery_saturation",
+    help: "Webhook delivery saturation events by bounded reason.",
+    labelNames: ["reason"] as const,
+    registers: [registry]
+  });
+  const webhookRejections = new Gauge({
+    name: "lumenbazaar_webhook_delivery_rejections",
+    help: "Webhook delivery rejections by bounded reason.",
+    labelNames: ["reason"] as const,
+    registers: [registry]
+  });
+  const webhookCircuits = new Gauge({
+    name: "lumenbazaar_webhook_delivery_circuit_state",
+    help: "Webhook delivery circuit-breaker states by bounded state.",
+    labelNames: ["state"] as const,
+    registers: [registry]
+  });
 
   for (const queue of knownQueues) {
     queueDepth.set({ queue }, 0);
@@ -264,6 +294,11 @@ export function createMetricsService(): MetricsService {
     }
     clockSkewAlert.set({ network }, 0);
   }
+  webhookInFlight.set({ scope: "global" }, 0);
+  webhookInFlight.set({ scope: "per_seller_max" }, 0);
+  for (const reason of webhookSaturationReasons) webhookSaturation.set({ reason }, 0);
+  for (const reason of webhookRejectionReasons) webhookRejections.set({ reason }, 0);
+  for (const state of webhookCircuitStates) webhookCircuits.set({ state }, 0);
   schemaCacheEntries.set(0);
   schemaCacheBytes.set(0);
 
@@ -379,16 +414,30 @@ export function createMetricsService(): MetricsService {
       }
     },
     observeClockSkewAbsolute(network, absoluteSkewMs) {
-      clockSkewAbsolute.observe(
-        { network: safeNetwork(network) },
-        Math.max(0, absoluteSkewMs)
-      );
+      clockSkewAbsolute.observe({ network: safeNetwork(network) }, Math.max(0, absoluteSkewMs));
     },
     setClockSkewAlert(network, active) {
       clockSkewAlert.set({ network: safeNetwork(network) }, active ? 1 : 0);
+    },
+    setWebhookDeliveryTelemetry(snapshot) {
+      webhookInFlight.set({ scope: "global" }, boundedCount(snapshot.inFlightGlobal));
+      webhookInFlight.set({ scope: "per_seller_max" }, boundedCount(snapshot.inFlightPerSellerMax));
+      for (const reason of webhookSaturationReasons) {
+        webhookSaturation.set({ reason }, boundedCount(snapshot.saturation[reason]));
+      }
+      for (const reason of webhookRejectionReasons) {
+        webhookRejections.set({ reason }, boundedCount(snapshot.rejections[reason]));
+      }
+      for (const state of webhookCircuitStates) {
+        webhookCircuits.set({ state }, boundedCount(snapshot.circuitStates[state]));
+      }
     }
   };
 }
+function boundedCount(value: number | undefined) {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+}
+
 function toSeconds(durationMs: number) {
   return durationMs / 1000;
 }

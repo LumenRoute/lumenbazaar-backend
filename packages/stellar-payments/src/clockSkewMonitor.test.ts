@@ -33,7 +33,8 @@ function createObservation(
 ): ClockSkewObservation {
   return {
     ledgerSequence,
-    ledgerCloseTimeIso: ledgerCloseTimeMs !== null ? new Date(ledgerCloseTimeMs).toISOString() : null,
+    ledgerCloseTimeIso:
+      ledgerCloseTimeMs !== null ? new Date(ledgerCloseTimeMs).toISOString() : null,
     observedAtMs,
     source
   };
@@ -136,12 +137,7 @@ describe("Clock Skew Monitor", () => {
       };
       const probeReturnsBadTime = async () => badObservation;
 
-      const monitor = createClockSkewMonitor(
-        {},
-        probeReturnsBadTime,
-        undefined,
-        injectedClock
-      );
+      const monitor = createClockSkewMonitor({}, probeReturnsBadTime, undefined, injectedClock);
       const measurement = await monitor.measure();
 
       expect(measurement.skewMs).toBeNull();

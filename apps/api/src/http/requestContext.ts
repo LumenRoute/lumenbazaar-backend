@@ -65,10 +65,7 @@ export function createRequestContext(request: FastifyRequest): RequestContext {
  * The context is available to all code called (synchronously or asynchronously)
  * within the function via getRequestContext().
  */
-export function runWithRequestContext<T>(
-  context: RequestContext,
-  fn: () => T
-): T {
+export function runWithRequestContext<T>(context: RequestContext, fn: () => T): T {
   return requestContextStorage.run(context, fn);
 }
 

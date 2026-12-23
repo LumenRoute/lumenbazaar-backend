@@ -34,9 +34,7 @@ interface BackupManifest {
 function getEncryptionKey(): Buffer {
   const keyEnv = process.env.BACKUP_ENCRYPTION_KEY;
   if (!keyEnv) {
-    throw new Error(
-      "BACKUP_ENCRYPTION_KEY environment variable is required"
-    );
+    throw new Error("BACKUP_ENCRYPTION_KEY environment variable is required");
   }
 
   try {
@@ -48,7 +46,7 @@ function getEncryptionKey(): Buffer {
   } catch (error) {
     throw new Error(
       `Invalid BACKUP_ENCRYPTION_KEY: must be base64-encoded 32-byte key. ` +
-      `${error instanceof Error ? error.message : String(error)}`
+        `${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
@@ -85,8 +83,8 @@ async function verifyBackup(): Promise<void> {
     if (calculatedChecksum !== manifest.checksum) {
       throw new Error(
         `Checksum mismatch!\n` +
-        `  Expected: ${manifest.checksum}\n` +
-        `  Got:      ${calculatedChecksum}`
+          `  Expected: ${manifest.checksum}\n` +
+          `  Got:      ${calculatedChecksum}`
       );
     }
     console.log(`✓ Checksum verified: ${calculatedChecksum}`);
@@ -111,11 +109,7 @@ async function verifyBackup(): Promise<void> {
     const iv = Buffer.from(manifest.iv, "base64");
     const authTag = Buffer.from(manifest.authTag, "base64");
 
-    const decipher = createDecipheriv(
-      manifest.encryptionAlgorithm,
-      encryptionKey,
-      iv
-    );
+    const decipher = createDecipheriv(manifest.encryptionAlgorithm, encryptionKey, iv);
     decipher.setAuthTag(authTag);
 
     // Try to decrypt first chunk to verify key is correct

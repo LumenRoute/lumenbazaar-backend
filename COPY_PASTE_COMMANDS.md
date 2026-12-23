@@ -15,6 +15,7 @@ git checkout -b backend/add-clock-skew-verification-test-matrix
 ```
 
 **Expected output:**
+
 ```
 Switched to a new branch 'backend/add-clock-skew-verification-test-matrix'
 ```
@@ -39,6 +40,7 @@ git status
 ```
 
 **Expected output:**
+
 ```
 On branch backend/add-clock-skew-verification-test-matrix
 
@@ -89,6 +91,7 @@ References:
 ```
 
 **Expected output:**
+
 ```
 [backend/add-clock-skew-verification-test-matrix xxx] feat: add clock-skew verification test matrix (#115)
  2 files changed, 950 insertions(+)
@@ -105,6 +108,7 @@ git push -u origin backend/add-clock-skew-verification-test-matrix
 ```
 
 **Expected output:**
+
 ```
 Enumerating objects: X, done.
 Counting objects: 100% (X/X), done.
@@ -123,6 +127,7 @@ git branch -a
 ```
 
 **Expected output:**
+
 ```
   backend/add-clock-skew-verification-test-matrix
 * main
@@ -194,23 +199,27 @@ Your branch has been created and pushed. You can now:
 ## Troubleshooting
 
 ### Branch already exists?
+
 ```bash
 git branch -D backend/add-clock-skew-verification-test-matrix
 git checkout -b backend/add-clock-skew-verification-test-matrix
 ```
 
 ### Need to unstage files?
+
 ```bash
 git restore --cached packages/stellar-payments/src/clock-skew-verification.integration.test.ts
 git restore --cached docs/architecture/CLOCK_SKEW_TOLERANCES.md
 ```
 
 ### Need to undo commit?
+
 ```bash
 git reset --soft HEAD~1
 ```
 
 ### Need to change branch?
+
 ```bash
 git checkout main
 git branch -D backend/add-clock-skew-verification-test-matrix
@@ -220,6 +229,7 @@ git checkout -b backend/add-clock-skew-verification-test-matrix
 ---
 
 **Issues?** Check:
+
 - IMPLEMENTATION_COMPLETE.md (full details)
 - CLOCK_SKEW_IMPLEMENTATION_SUMMARY.md (implementation overview)
 - CLOCK_SKEW_TOLERANCES.md (architecture documentation)

@@ -12,9 +12,9 @@ Prevents settlement observations from moving backward in ledger sequence. Reject
 import { validateLedgerSequenceMonotonicity } from "@lumenbazaar/stellar-payments";
 
 const validation = validateLedgerSequenceMonotonicity(
-  { ledger: 100, transactionHash: "tx_123" },     // New observation
-  settlement,                                       // Persisted settlement
-  receipt                                           // Finalized receipt (if any)
+  { ledger: 100, transactionHash: "tx_123" }, // New observation
+  settlement, // Persisted settlement
+  receipt // Finalized receipt (if any)
 );
 
 // Result examples:
@@ -56,7 +56,7 @@ Are ledgers equal?
 Same transaction hash?
   YES → ACCEPT (idempotent) ✓
   NO  → CONFLICT (equal_ledger_conflict) ⚠
-  
+
 Is receipt finalized?
   YES → Is incoming < finalized ledger?
     YES → REJECT (finality_contradiction) ✗
@@ -68,13 +68,13 @@ ACCEPT (forward) ✓
 
 ## Status Meanings
 
-| Status | Reason | Action | Meaning |
-|--------|--------|--------|---------|
-| `valid` | `forward` | Accept | Ledger advanced, expected progression |
-| `valid` | `initial` | Accept | First observation or idempotent reobservation |
-| `conflict` | `regressive` | Reject | Ledger moved backward, likely stale data |
-| `conflict` | `equal_ledger_conflict` | Audit | Same ledger, different transactions (endpoint disagreement) |
-| `conflict` | `finality_contradiction` | Reject | Observation older than finalized receipt |
+| Status     | Reason                   | Action | Meaning                                                     |
+| ---------- | ------------------------ | ------ | ----------------------------------------------------------- |
+| `valid`    | `forward`                | Accept | Ledger advanced, expected progression                       |
+| `valid`    | `initial`                | Accept | First observation or idempotent reobservation               |
+| `conflict` | `regressive`             | Reject | Ledger moved backward, likely stale data                    |
+| `conflict` | `equal_ledger_conflict`  | Audit  | Same ledger, different transactions (endpoint disagreement) |
+| `conflict` | `finality_contradiction` | Reject | Observation older than finalized receipt                    |
 
 ## Integration in Settlement Confirmation
 
@@ -102,16 +102,17 @@ switch (sequenceAction) {
         metadata: { ...sequenceValidation }
       }
     });
-    // Continue to persistence
+  // Continue to persistence
 
   case "accept":
-    // Normal flow, continue to persistence
+  // Normal flow, continue to persistence
 }
 ```
 
 ## Audit Log Queries
 
 ### Find all conflicts
+
 ```sql
 SELECT * FROM "AuditLog"
 WHERE action = 'settlement.ledger_sequence_conflict'
@@ -120,6 +121,7 @@ LIMIT 100;
 ```
 
 ### Find regressive sequences only
+
 ```sql
 SELECT * FROM "AuditLog"
 WHERE action = 'settlement.ledger_sequence_conflict'
@@ -128,6 +130,7 @@ ORDER BY "createdAt" DESC;
 ```
 
 ### Find conflicts for a specific settlement
+
 ```sql
 SELECT * FROM "AuditLog"
 WHERE "targetId" = 'set_...'
@@ -136,8 +139,9 @@ ORDER BY "createdAt" DESC;
 ```
 
 ### Count conflicts by type
+
 ```sql
-SELECT 
+SELECT
   metadata->>'reason' as reason,
   COUNT(*) as count
 FROM "AuditLog"
@@ -149,6 +153,7 @@ ORDER BY count DESC;
 ## Common Scenarios
 
 ### ✓ Normal reconciliation: Advances ledger
+
 ```typescript
 // First attempt: confirms at ledger 100
 { status: "valid", reason: "forward" }
@@ -161,6 +166,7 @@ ORDER BY count DESC;
 ```
 
 ### ✗ Stale endpoint: Returns older ledger
+
 ```typescript
 // Confirmed at ledger 150, but endpoint returns 100
 { status: "conflict", reason: "regressive" }
@@ -169,6 +175,7 @@ ORDER BY count DESC;
 ```
 
 ### ⚠ Endpoint disagreement: Same ledger, different tx
+
 ```typescript
 // Endpoint A: ledger 100, tx_123
 // Endpoint B: ledger 100, tx_456
@@ -178,6 +185,7 @@ ORDER BY count DESC;
 ```
 
 ### ✗ Finality violation: Observation older than receipt
+
 ```typescript
 // Receipt finalized at ledger 150
 // New observation at ledger 120
@@ -189,16 +197,19 @@ ORDER BY count DESC;
 ## Testing
 
 ### Unit Tests
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.test.ts
 ```
 
 ### Integration Tests
+
 ```bash
 pnpm test -- settlementLedgerSequenceValidation.integration.test.ts
 ```
 
 ### Full Validation
+
 ```bash
 pnpm check
 ```
@@ -206,18 +217,21 @@ pnpm check
 ## Troubleshooting
 
 ### Settlement stuck in "needs_review"
+
 - Check audit log for `settlement.ledger_sequence_conflict` entries
 - Determine if regressive sequence or finality contradiction
 - Manually verify correct ledger from trusted Horizon instance
 - Explicitly approve or reject in operational dashboard
 
 ### Many equal_ledger_conflict entries
+
 - Indicates multi-endpoint disagreement
 - Investigate which endpoint is authoritative
 - May indicate network fork or stale cache
 - Check all Horizon endpoints for consensus
 
 ### No conflicts detected (expected behavior)
+
 - Normal reconciliation flow
 - Settlements advance monotonically
 - Equal-ledger conflicts unlikely with single endpoint

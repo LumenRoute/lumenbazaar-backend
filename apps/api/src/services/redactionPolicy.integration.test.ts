@@ -2,7 +2,11 @@ import { PrismaClient } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuditLogService, PrismaAuditLogStore } from "./audit.js";
-import { RedactionService, DEFAULT_TESTNET_POLICY, DEFAULT_MAINNET_POLICY } from "@lumenbazaar/shared";
+import {
+  RedactionService,
+  DEFAULT_TESTNET_POLICY,
+  DEFAULT_MAINNET_POLICY
+} from "@lumenbazaar/shared";
 
 const databaseUrl = process.env.PAYMENT_PERSISTENCE_TEST_DATABASE_URL;
 const describePostgres = databaseUrl === undefined ? describe.skip : describe;
@@ -80,7 +84,8 @@ describePostgres("Redaction Policy Integration", () => {
         correlationId: "corr_test_redaction_2",
         targetType: "payment_attempt",
         metadata: {
-          description: "Failed to authenticate with Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0",
+          description:
+            "Failed to authenticate with Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0",
           errorContext: "stellar key SBGCYAXSV52JRYUBJJ3TTVHJ4THVDKUVPVGWYJK4RN3QXU74NI3EVDFX used",
           config: "api_key=secret_12345"
         }
@@ -97,7 +102,9 @@ describePostgres("Redaction Policy Integration", () => {
 
       // Verify Bearer token was redacted
       expect((log?.metadata?.description as string) || "").toContain("[redacted]");
-      expect((log?.metadata?.description as string) || "").not.toContain("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9");
+      expect((log?.metadata?.description as string) || "").not.toContain(
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+      );
 
       // Verify Stellar secret key was redacted
       expect((log?.metadata?.errorContext as string) || "").toContain("[redacted]");
@@ -146,12 +153,12 @@ describePostgres("Redaction Policy Integration", () => {
 
       const nested = log?.metadata as Record<string, unknown>;
       expect((nested.payment as Record<string, unknown>).amount).toBe("100.00");
-      expect(((nested.payment as Record<string, unknown>).credentials as Record<string, unknown>).token).toBe(
-        "[redacted]"
-      );
-      expect(((nested.payment as Record<string, unknown>).credentials as Record<string, unknown>).apiKey).toBe(
-        "[redacted]"
-      );
+      expect(
+        ((nested.payment as Record<string, unknown>).credentials as Record<string, unknown>).token
+      ).toBe("[redacted]");
+      expect(
+        ((nested.payment as Record<string, unknown>).credentials as Record<string, unknown>).apiKey
+      ).toBe("[redacted]");
       expect((nested.normal as Record<string, unknown>).field).toBe("value");
     });
 

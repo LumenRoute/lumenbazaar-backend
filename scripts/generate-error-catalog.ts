@@ -41,9 +41,7 @@ if (validationErrors.length > 0) {
 }
 
 // Check for codes in errors.ts that are not in catalog
-const codesNotInCatalog = errorCodes.filter(
-  (code) => !(code in errorCatalog)
-);
+const codesNotInCatalog = errorCodes.filter((code) => !(code in errorCatalog));
 if (codesNotInCatalog.length > 0) {
   console.error("❌ Error codes in errors.ts but missing from catalog:");
   for (const code of codesNotInCatalog) {
@@ -105,10 +103,10 @@ function generateMarkdownCatalog() {
   const lines: string[] = [];
 
   lines.push("# Error Catalog\n");
+  lines.push("Structured error definitions for SDK and API consumers. ");
   lines.push(
-    "Structured error definitions for SDK and API consumers. "
+    "This is the single source of truth for error codes, retryability, recovery guidance, and safe user messages.\n"
   );
-  lines.push("This is the single source of truth for error codes, retryability, recovery guidance, and safe user messages.\n");
 
   lines.push("## Catalog Info\n");
   lines.push(`- **Version**: ${catalogMetadata.version}`);
@@ -166,7 +164,9 @@ function generateMarkdownCatalog() {
   lines.push("2. Add an entry to `packages/shared/src/errorCatalog.ts` with all required fields:");
   lines.push("   - `code`: Stable, never changes");
   lines.push("   - `httpStatus`: Appropriate HTTP status code");
-  lines.push("   - `category`: One of: validation, authentication, resource, payment, infrastructure");
+  lines.push(
+    "   - `category`: One of: validation, authentication, resource, payment, infrastructure"
+  );
   lines.push("   - `retryable`: Boolean reflecting whether the operation can be safely retried");
   lines.push("   - `retryGuidance`: safe_to_retry, backoff_required, or never_retry");
   lines.push("   - `safeUserMessage`: Must not leak secrets, internal details, or identifiers");
@@ -221,9 +221,7 @@ function main() {
     }
 
     if (needsUpdate) {
-      console.error(
-        "\n❌ Error catalog is stale. Run `pnpm openapi:generate` to regenerate.\n"
-      );
+      console.error("\n❌ Error catalog is stale. Run `pnpm openapi:generate` to regenerate.\n");
       process.exit(1);
     }
 

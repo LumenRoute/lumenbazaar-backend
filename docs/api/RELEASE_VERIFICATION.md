@@ -72,6 +72,7 @@ done
 ```
 
 **Expected output**:
+
 ```
 ✓ Verification succeeded!
 
@@ -83,12 +84,14 @@ Reference: refs/tags/v0.1.0
 ```
 
 **What this proves**:
+
 - Artifact was built by LumenRoute/lumenbazaar-backend repository
 - Built by the published release workflow (not a custom script)
 - Built from the exact source commit specified
 - Signer is GitHub's infrastructure (keyless, via OpenID Connect)
 
 **What this does not prove**:
+
 - The source code is free of vulnerabilities
 - The build process prevented all malicious modifications
 - The released features are secure for production use
@@ -217,15 +220,15 @@ cat toolchain-metadata-*.json | jq '{nodeVersion: .nodeVersion, pnpmVersion: .pn
 - name: Verify API release
   run: |
     RELEASE_TAG="v0.1.0"
-    
+
     # Download and verify
     gh release download $RELEASE_TAG \
       --repo LumenRoute/lumenbazaar-backend \
       --pattern "checksums.sha256" \
       --dir .
-    
+
     sha256sum -c checksums.sha256
-    
+
     gh attestation verify \
       --repo LumenRoute/lumenbazaar-backend \
       openapi.json
@@ -257,12 +260,12 @@ COPY . .
 
 ## Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| `gh: command not found` | Install GitHub CLI: https://cli.github.com/manual/installation |
+| Issue                   | Solution                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `gh: command not found` | Install GitHub CLI: https://cli.github.com/manual/installation                                |
 | `Attestation not found` | Wait a few minutes for attestation to be published; verify you're checking the right artifact |
-| `Checksum mismatch` | Re-download the file; verify file download completed successfully |
-| `Permission denied` | Ensure you're authenticated: `gh auth login` |
+| `Checksum mismatch`     | Re-download the file; verify file download completed successfully                             |
+| `Permission denied`     | Ensure you're authenticated: `gh auth login`                                                  |
 
 ## Verification Checklist for Deployment
 

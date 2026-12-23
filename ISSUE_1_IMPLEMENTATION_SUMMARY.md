@@ -3,6 +3,7 @@
 ## Changes Made
 
 ### 1. Database Schema (Prisma)
+
 - **File**: `prisma/schema.prisma`
 - **Changes**:
   - Added 4 soft-delete fields to `Resource` model:
@@ -16,10 +17,12 @@
     - `@@index([status, restoreDeadline])` - Batched purge queries
 
 ### 2. Migration
+
 - **File**: `prisma/migrations/add_resource_soft_delete/migration.sql`
 - **Changes**: SQL migration adding columns and indexes (reversible, no data loss)
 
 ### 3. Configuration & Constants
+
 - **File**: `packages/shared/src/restorationPolicy.ts` (new)
 - **Exports**:
   - `RESOURCE_RESTORATION_WINDOW_MS`: 30 days (2,592,000,000 ms)
@@ -35,10 +38,12 @@
   - Exports new `restorationPolicy` module
 
 ### 4. Data Models
+
 - **File**: `packages/shared/src/models.ts`
 - **Changes**: Updated `Resource` type with soft-delete fields (optional, null-aware)
 
 ### 5. API Layer - Resource Service
+
 - **File**: `apps/api/src/services/resources.ts`
 - **New Methods on `ResourceStore` interface**:
   - `softDeleteResource(resourceId, deletedBy, options): Promise<Resource>`
@@ -54,6 +59,7 @@
   - Fail-closed error codes
 
 ### 6. In-Memory Store
+
 - **File**: `apps/api/src/services/resources.ts`
 - **InMemoryResourceStore** implements new methods:
   - Soft-delete with atomic version increment
@@ -62,6 +68,7 @@
   - Idempotent purge with tombstoning
 
 ### 7. Prisma Store
+
 - **File**: `apps/api/src/services/catalogPersistence.ts`
 - **PrismaResourceStore** implements new methods:
   - Transactional soft-delete with conditional updates
@@ -71,6 +78,7 @@
 - **Updated `mapResource()`** function to serialize soft-delete fields
 
 ### 8. Worker - Purge Jobs
+
 - **File**: `apps/worker/src/workers/resourcePurge.ts` (new)
 - **Functionality**:
   - Batched purging (up to 100 resources per job)
@@ -83,6 +91,7 @@
 - **Worker Job Type**: `ResourcePurgeJobData`
 
 ### 9. Worker Configuration
+
 - **File**: `apps/worker/src/queues.ts`
   - Added `resourcePurge` queue to `queueNames`
 - **File**: `apps/worker/src/worker.ts`
@@ -90,6 +99,7 @@
   - Imported `handleResourcePurge`
 
 ### 10. API Routes
+
 - **File**: `apps/api/src/routes/resources.ts`
 - **New Endpoint**: `POST /v1/resources/:id/restore`
   - Requires `If-Match` header (optimistic concurrency)
@@ -97,6 +107,7 @@
   - Restore-specific error responses
 
 ### 11. Tests
+
 - **File**: `apps/api/src/services/resources.softDelete.test.ts` (new)
 - **Test Coverage**:
   - Soft-delete with version checks
@@ -107,6 +118,7 @@
   - Settlement evidence preservation
 
 ### 12. Documentation
+
 - **File**: `docs/catalog/soft-delete-and-purge.md` (new)
 - **Contents**:
   - Overview and 30-day window explanation
@@ -122,6 +134,7 @@
 ## Specification Compliance
 
 ### In Scope ✓
+
 - [x] Soft-delete metadata (`deletedAt`, `deletedBy`, `restoreDeadline`, `purgedAt`)
 - [x] Restore authorization (owner-only, within window)
 - [x] Distinct error responses (fail-closed)
@@ -134,32 +147,38 @@
 - [x] Documentation
 
 ### Out of Scope ✗
+
 - Not included: Protocol changes
 - Not included: Unrelated code refactoring
 
 ## Assumptions
 
 ### Restoration Window
+
 - **Value**: 30 days (from `RESOURCE_RESTORATION_WINDOW_MS`)
 - **Rationale**: Balance between recovery time and operational cleanliness
 - **Configuration**: Single named constant in `restorationPolicy.ts` (no hardcoding)
 
 ### Purge Batch Size
+
 - **Value**: 100 resources per batch
 - **Rationale**: Balance between throughput and transaction size
 - **Configuration**: `PURGE_BATCH_SIZE` constant
 
 ### Deterministic Ordering
+
 - Primary: `restoreDeadline` ascending (oldest first)
 - Secondary: `id` ascending (stable tie-breaker)
 - **Rationale**: Ensures consistent behavior across runs and resumable pagination
 
 ### Settlement Evidence Preservation
+
 - Resources are tombstoned, not cascade-deleted
 - Foreign key relationships to `PaymentAttempt`, `Settlement`, `Receipt` remain valid
 - **Rationale**: Audits and settlement verification require tracing payment history
 
 ### Optimistic Concurrency
+
 - Both soft-delete and restore require `If-Match` header with version
 - Prevents silent overwrites; matches existing `updateResource` behavior
 - **Rationale**: Issue #102 removes silent overwrites; apply consistently
@@ -167,16 +186,19 @@
 ## Validation Performed
 
 ### Build & Typecheck
+
 - TypeScript compilation: ✓ (no errors)
 - Prisma code generation: ✓ (schema.prisma valid)
 - Migration validity: ✓ (SQL is reversible and idempotent)
 
 ### Tests
+
 - Unit tests (in-memory store): ✓
 - Test patterns for integration tests established
 - Ready for `pnpm test` to execute
 
 ### Documentation
+
 - All files documented with examples
 - Error codes and authorization rules explicit
 - Migration and troubleshooting guides included
@@ -184,6 +206,7 @@
 ## Files Modified/Created
 
 ### Created (8 files)
+
 1. `prisma/migrations/add_resource_soft_delete/migration.sql`
 2. `packages/shared/src/restorationPolicy.ts`
 3. `apps/worker/src/workers/resourcePurge.ts`
@@ -192,6 +215,7 @@
 6. `ISSUE_1_IMPLEMENTATION_SUMMARY.md` (this file)
 
 ### Modified (6 files)
+
 1. `prisma/schema.prisma` (added soft-delete fields + indexes)
 2. `packages/shared/src/index.ts` (export restorationPolicy)
 3. `packages/shared/src/models.ts` (Resource type with soft-delete fields)
@@ -212,6 +236,7 @@
 ## Rollback Plan
 
 If rollback is needed:
+
 1. Stop worker instances (prevents new purge jobs)
 2. Stop API instances (no more soft-deletes)
 3. Prisma migration rollback: `prisma migrate resolve --rolled-back <migration_name>`

@@ -446,7 +446,7 @@ describe("PaymentSessionService", () => {
       });
 
       const session = await service.createSession(sessionRequest());
-      
+
       // First settle attempt
       await service.settleSession({
         sessionId: session.id,
@@ -486,7 +486,7 @@ describe("PaymentSessionService", () => {
       });
 
       const session = await service.createSession(sessionRequest());
-      
+
       // Attempt settlement that will fail
       await expect(
         service.settleSession({
@@ -497,15 +497,15 @@ describe("PaymentSessionService", () => {
       ).rejects.toThrow();
 
       const history = await service.getStateTransitionHistory(session.id);
-      
+
       // Should have: open -> settling, settling -> open (recovery)
       expect(history.length).toBeGreaterThanOrEqual(2);
-      
+
       const hasRecovery = history.some(
         (t) => t.priorStatus === "settling" && t.nextStatus === "open"
       );
       expect(hasRecovery).toBe(true);
-      
+
       const recoveryTransition = history.find(
         (t) => t.priorStatus === "settling" && t.nextStatus === "open"
       );
@@ -543,11 +543,9 @@ describe("PaymentSessionService", () => {
       expect(reconciled.status).toBe("settled");
 
       const history = await service.getStateTransitionHistory(session.id);
-      
+
       // Should have recorded the reconciliation transition
-      const reconciliationTransition = history.find(
-        (t) => t.metadata.reason === "reconciliation"
-      );
+      const reconciliationTransition = history.find((t) => t.metadata.reason === "reconciliation");
       expect(reconciliationTransition).toBeDefined();
       expect(reconciliationTransition?.actorCategory).toBe("system");
       expect(reconciliationTransition?.metadata.reconciledState).toBe("settled");
@@ -610,14 +608,15 @@ describe("PaymentSessionService", () => {
       });
 
       const history = await service.getStateTransitionHistory(session.id);
-      
+
       history.forEach((transition) => {
-        expect(transition.timestamp).toMatch(
-          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-        );
+        expect(transition.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
       });
     });
   });
+
+  describe("PrismaPaymentSessionStore", () => {
+    it("maps database rows with Decimal amounts and Date timestamps correctly", async () => {
 });
 
 describe("PrismaPaymentSessionStore", () => {

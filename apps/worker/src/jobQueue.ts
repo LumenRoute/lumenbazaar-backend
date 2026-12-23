@@ -2,6 +2,11 @@ import { type Queue } from "bullmq";
 
 import {
   getTraceparent,
+  type AppConfig,
+  createJobEnvelope,
+  schemaIds,
+  type SchemaId,
+  type WebhookSaturationReason
   getLineageId,
   type AppConfig,
   createJobEnvelope,
@@ -28,6 +33,7 @@ import { type StalePaymentCleanupJobData } from "./workers/stalePaymentCleanup.j
 import { type WebhookDeliveryJobInput } from "./workers/webhookDelivery.js";
 import { type CatalogReindexJobData } from "./workers/catalogReindex.js";
 
+function createEnvelopeWithTraceparent<T extends object>(
 /**
  * Create a job envelope with traceparent and lineage context.
  * Automatically captures lineageId from async context if available.
@@ -45,6 +51,7 @@ function createEnvelopeWithTraceparent<T extends { schemaId?: string; schemaVers
   parentJobId?: string
 ): Record<string, unknown> {
   const traceparent = getTraceparent();
+  const envelope = createJobEnvelope(schemaId as SchemaId, payload as never, traceparent);
   // If lineageId not explicitly provided, check async context
   const contextLineageId = lineageId ?? getLineageId();
   const envelope = createJobEnvelope(
@@ -473,9 +480,24 @@ export async function enqueueStalePaymentCleanup(
   });
 }
 
+export class WebhookDeliveryQueueSaturatedError extends Error {
+  constructor() {
+    super("Webhook delivery queue depth limit reached");
+    this.name = "WebhookDeliveryQueueSaturatedError";
+  }
+}
+
+export type EnqueueWebhookDeliveryOptions = {
+  delayMs?: number;
+  maxAttempts?: number;
+  maxQueueDepth?: number;
+  onSaturation?: (reason: WebhookSaturationReason) => void | Promise<void>;
+};
+
 export async function enqueueWebhookDelivery(
   queue: Queue,
   data: WebhookDeliveryJobInput,
+  { delayMs = 0, maxQueueDepth, onSaturation }: EnqueueWebhookDeliveryOptions = {}
   {
     delayMs = 0,
     maxAttempts = 5,
@@ -488,6 +510,15 @@ export async function enqueueWebhookDelivery(
     parentJobId?: string;
   } = {}
 ) {
+  if (maxQueueDepth !== undefined && typeof queue.getJobCounts === "function") {
+    const counts = await queue.getJobCounts("waiting", "active", "delayed");
+    const queued = Object.values(counts).reduce((total, count) => total + (count ?? 0), 0);
+    if (queued >= maxQueueDepth) {
+      await onSaturation?.("queue_depth");
+      throw new WebhookDeliveryQueueSaturatedError();
+    }
+  }
+
   // Use stable job ID based on eventId + endpointId for idempotency
   const jobId = `${data.eventId}:${data.endpointId}:attempt-${data.attemptNumber}`;
 

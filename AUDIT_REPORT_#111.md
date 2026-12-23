@@ -55,6 +55,7 @@
 **Missing from Docs**: No error catalog docs exist in `docs/api/`
 
 **Existing Build Scripts**:
+
 - `pnpm openapi:check` - validates OpenAPI spec
 - `pnpm openapi:generate` - generates OpenAPI spec from contracts
 - Scripts located in `scripts/openapi.ts`

@@ -8,7 +8,7 @@ import {
 
 /**
  * Integration tests for settlement ledger sequence validation
- * 
+ *
  * These tests verify that the validation logic correctly handles
  * the lifecycle of settlement observations across multiple reconciliation
  * attempts and multi-endpoint disagreements.
@@ -39,12 +39,20 @@ describe("Settlement Ledger Sequence Validation - Integration", () => {
 
       // Later observation: same ledger, same transaction
       const incoming2 = { ledger: 100, transactionHash: "tx_1" };
-      const validation2 = validateLedgerSequenceMonotonicity(incoming2, persisted as any, undefined);
+      const validation2 = validateLedgerSequenceMonotonicity(
+        incoming2,
+        persisted as any,
+        undefined
+      );
       expect(validation2.status).toBe("valid");
 
       // Later observation: advance to ledger 150
       const incoming3 = { ledger: 150, transactionHash: "tx_2" };
-      const validation3 = validateLedgerSequenceMonotonicity(incoming3, persisted as any, undefined);
+      const validation3 = validateLedgerSequenceMonotonicity(
+        incoming3,
+        persisted as any,
+        undefined
+      );
       expect(validation3.status).toBe("valid");
       expect(validation3.reason).toBe("forward");
     });
@@ -62,8 +70,12 @@ describe("Settlement Ledger Sequence Validation - Integration", () => {
       let persisted = undefined;
 
       for (const incoming of attempts) {
-        const validation = validateLedgerSequenceMonotonicity(incoming, persisted as any, undefined);
-        
+        const validation = validateLedgerSequenceMonotonicity(
+          incoming,
+          persisted as any,
+          undefined
+        );
+
         if (persisted === undefined) {
           expect(validation.status).toBe("valid");
           expect(validation.reason).toBe("initial");

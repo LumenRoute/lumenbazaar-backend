@@ -21,7 +21,7 @@ describe("WebhookEventService", () => {
       network: "testnet",
       transactionHash: "abc123...",
       failureCode: null,
-      failureReason: null,
+      failureReason: null
     };
 
     const events: any[] = [];
@@ -48,7 +48,7 @@ describe("WebhookEventService", () => {
       network: "testnet",
       transactionHash: "abc123...",
       failureCode: null,
-      failureReason: null,
+      failureReason: null
     };
 
     const events: any[] = [];
@@ -83,7 +83,7 @@ describe("WebhookEventService", () => {
       network: "testnet",
       transactionHash: "abc123...",
       failureCode: null,
-      failureReason: null,
+      failureReason: null
     };
 
     const events: any[] = [];
@@ -110,7 +110,7 @@ describe("WebhookEventService", () => {
       network: "testnet",
       transactionHash: null,
       failureCode: "SETTLEMENT_FAILED",
-      failureReason: "Insufficient funds",
+      failureReason: "Insufficient funds"
     };
 
     const events: any[] = [];
@@ -136,7 +136,7 @@ describe("WebhookEventService", () => {
       network: "testnet",
       transactionHash: "abc123def456",
       failureCode: null,
-      failureReason: null,
+      failureReason: null
     };
 
     const events: any[] = [];
@@ -162,7 +162,7 @@ describe("WebhookEventService", () => {
       network: "testnet",
       transactionHash: "abc123...",
       failureCode: null,
-      failureReason: null,
+      failureReason: null
     };
 
     const events1: any[] = [];
@@ -206,7 +206,7 @@ describe("WebhookEventService", () => {
       network: "testnet",
       transactionHash: "abc123...",
       failureCode: null,
-      failureReason: null,
+      failureReason: null
     };
 
     const events: any[] = [];
@@ -239,7 +239,7 @@ describe("WebhookEventService", () => {
         network: "testnet",
         transactionHash: "abc...",
         failureCode: null,
-        failureReason: null,
+        failureReason: null
       },
       {
         id: "settle_2",
@@ -252,8 +252,8 @@ describe("WebhookEventService", () => {
         network: "testnet",
         transactionHash: null,
         failureCode: "SETTLEMENT_FAILED",
-        failureReason: "Rejected",
-      },
+        failureReason: "Rejected"
+      }
     ];
 
     for (const settlement of settlements) {

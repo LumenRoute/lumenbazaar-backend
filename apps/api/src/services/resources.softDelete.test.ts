@@ -41,6 +41,7 @@ describe("Resource Soft-Delete and Restoration", () => {
       const created = await resourceStore.createResource(input);
 
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
         expectedVersion: created.version,
         reason: { reasonCode: "seller_request" }
       });
@@ -107,6 +108,7 @@ describe("Resource Soft-Delete and Restoration", () => {
 
       // Soft-delete
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
         expectedVersion: created.version,
         reason: { reasonCode: "seller_request" }
       });
@@ -141,6 +143,7 @@ describe("Resource Soft-Delete and Restoration", () => {
 
       // Soft-delete, then purge
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
         expectedVersion: created.version,
         reason: { reasonCode: "seller_request" }
       });
@@ -162,6 +165,7 @@ describe("Resource Soft-Delete and Restoration", () => {
       const created = await resourceStore.createResource(input);
 
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
         expectedVersion: created.version,
         reason: { reasonCode: "seller_request" }
       });
@@ -236,6 +240,7 @@ describe("Resource Soft-Delete and Restoration", () => {
 
       // Soft-delete then purge
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
         expectedVersion: created.version,
         reason: { reasonCode: "seller_request" }
       });
@@ -258,6 +263,7 @@ describe("Resource Soft-Delete and Restoration", () => {
       const created = await resourceStore.createResource(input);
 
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
         expectedVersion: created.version,
         reason: { reasonCode: "seller_request" }
       });
@@ -289,6 +295,7 @@ describe("Resource Soft-Delete and Restoration", () => {
       const created = await resourceStore.createResource(input);
 
       const softDeleted = await resourceStore.softDeleteResource(created.id, "seller_1", {
+        expectedVersion: created.version
         expectedVersion: created.version,
         reason: { reasonCode: "seller_request" }
       });

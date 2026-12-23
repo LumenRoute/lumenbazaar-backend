@@ -186,6 +186,7 @@ export const envSchema = z.object({
    * considered stale and results are marked as degraded. Applies to all
    * search endpoints.
    */
+  SEARCH_INDEX_MAX_AGE_MS: z.coerce.number().int().positive().default(300_000),
   SEARCH_INDEX_MAX_AGE_MS: z.coerce.number().int().positive().default(300_000), // 5 minutes
   /**
    * Days seller API key usage audit records are retained before cleanup
@@ -193,6 +194,53 @@ export const envSchema = z.object({
    * outcome class, timestamp, and a keyed source fingerprint.
    */
   SELLER_API_KEY_USAGE_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL: z.coerce.number().int().positive().max(500).default(50),
+  WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER: z.coerce.number().int().positive().max(100).default(5),
+  WEBHOOK_DELIVERY_MAX_QUEUE_DEPTH: z.coerce.number().int().positive().max(100_000).default(10_000),
+  WEBHOOK_DELIVERY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+  WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(60_000)
+    .default(10_000),
+  WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(60_000)
+    .default(5_000),
+  WEBHOOK_DELIVERY_MAX_BACKOFF_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(15 * 60_000)
+    .default(5 * 60_000),
+  WEBHOOK_DELIVERY_DEFER_MS: z.coerce.number().int().positive().max(60_000).default(5_000),
+  WEBHOOK_DELIVERY_LEASE_TTL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(10 * 60_000)
+    .default(60_000),
+  WEBHOOK_DELIVERY_CIRCUIT_FAILURE_THRESHOLD: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(100)
+    .default(5),
+  WEBHOOK_DELIVERY_CIRCUIT_COOLDOWN_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(15 * 60_000)
+    .default(60_000),
+  WEBHOOK_DELIVERY_CIRCUIT_HALF_OPEN_MAX_PROBES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(10)
+    .default(1),
   /**
    * Compiled resource-schema cache bounds (see
    * docs/catalog/compiled-schema-cache.md). Attacker-controlled schemas
@@ -285,7 +333,8 @@ export type ConfigKeySection =
   | "stellar-pubnet"
   | "facilitator"
   | "settlement"
-  | "events";
+  | "events"
+  | "webhooks";
 
 export type ConfigKeyMetadata = {
   /** Which app, package, or service consumes the key. */
@@ -649,6 +698,8 @@ export const configKeyMetadata: Record<keyof RawEnv, ConfigKeyMetadata> = {
     owner: "api, worker",
     sensitivity: "non-secret",
     section: "features",
+    description:
+      "Maximum age in milliseconds of search index results before they are marked as stale."
     description: "Maximum age in milliseconds of search index results before they are marked as stale."
   },
   SELLER_API_KEY_USAGE_RETENTION_DAYS: {
@@ -714,6 +765,82 @@ export const configKeyMetadata: Record<keyof RawEnv, ConfigKeyMetadata> = {
     description: "Lifetime in milliseconds of a compiled resource-schema cache entry.",
     notes: "Hits do not extend the lifetime; expired entries are recompiled on next use."
   },
+  WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Maximum number of webhook deliveries in flight across the worker."
+  },
+  WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Maximum number of webhook deliveries in flight for one seller.",
+    notes: "Must not exceed WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL."
+  },
+  WEBHOOK_DELIVERY_MAX_QUEUE_DEPTH: {
+    owner: "api, worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Maximum number of waiting, active, and delayed webhook jobs permitted at once.",
+    notes: "Further deliveries are rejected explicitly rather than dropped."
+  },
+  WEBHOOK_DELIVERY_MAX_ATTEMPTS: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Maximum attempts for one webhook delivery event."
+  },
+  WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Outbound webhook request timeout in milliseconds."
+  },
+  WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Initial retry delay in milliseconds before exponential webhook backoff."
+  },
+  WEBHOOK_DELIVERY_MAX_BACKOFF_MS: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Upper bound in milliseconds for webhook retry delays.",
+    notes: "Must not be below WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS."
+  },
+  WEBHOOK_DELIVERY_DEFER_MS: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Delay in milliseconds before retrying a deferred webhook delivery."
+  },
+  WEBHOOK_DELIVERY_LEASE_TTL_MS: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Lifetime of a webhook delivery admission lease in Redis.",
+    notes: "Must not be below WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS."
+  },
+  WEBHOOK_DELIVERY_CIRCUIT_FAILURE_THRESHOLD: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Consecutive retriable failures before one destination circuit opens."
+  },
+  WEBHOOK_DELIVERY_CIRCUIT_COOLDOWN_MS: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Time in milliseconds a destination circuit stays open before half-open probes."
+  },
+  WEBHOOK_DELIVERY_CIRCUIT_HALF_OPEN_MAX_PROBES: {
+    owner: "worker",
+    sensitivity: "non-secret",
+    section: "webhooks",
+    description: "Maximum concurrent probe deliveries allowed for a half-open destination circuit.",
+    notes: "Must not exceed WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER."
   BASE_USDC_CONTRACT_ADDRESS: {
     owner: "api, stellar-payments",
     sensitivity: "non-secret",
@@ -773,6 +900,23 @@ export const configKeyMetadata: Record<keyof RawEnv, ConfigKeyMetadata> = {
     description: "Optional scope-to-tool mapping for fine-grained authorization.",
     notes: "Format: scope1:tool1,tool2 scope2:tool3. When unset, all tools require all scopes."
   }
+};
+
+export type WebhookDeliveryConfig = {
+  maxInFlightGlobal: number;
+  maxInFlightPerSeller: number;
+  maxQueueDepth: number;
+  maxAttempts: number;
+  requestTimeoutMs: number;
+  initialBackoffMs: number;
+  maxBackoffMs: number;
+  deferMs: number;
+  leaseTtlMs: number;
+  circuit: {
+    failureThreshold: number;
+    cooldownMs: number;
+    halfOpenMaxProbes: number;
+  };
 };
 
 export type AppConfig = {
@@ -844,6 +988,17 @@ export type AppConfig = {
     uptoScheme: boolean;
     searchIndexMaxAgeMs: number;
   };
+  catalog: {
+    schemaCache: {
+      maxEntries: number;
+      maxBytes: number;
+      ttlMs: number;
+    };
+  };
+  sellerApiKeyUsage: {
+    retentionDays: number;
+  };
+  webhookDelivery: WebhookDeliveryConfig;
   networks: Record<NetworkId, NetworkConfig>;
 };
 
@@ -856,7 +1011,6 @@ export function loadConfig(
   options: LoadConfigOptions = {}
 ): AppConfig {
   const env = envSchema.parse(input);
-  const defaultAssetCode = env.DEFAULT_ASSET_CODE.toUpperCase();
 
   // Determine which testnet asset configuration to use
   const testnetAssetKind = testnetAssetConfigKey(env);
@@ -1038,6 +1192,32 @@ export function loadConfig(
       uptoScheme: env.ENABLE_UPTO_SCHEME,
       searchIndexMaxAgeMs: env.SEARCH_INDEX_MAX_AGE_MS
     },
+    catalog: {
+      schemaCache: {
+        maxEntries: env.SCHEMA_CACHE_MAX_ENTRIES,
+        maxBytes: env.SCHEMA_CACHE_MAX_BYTES,
+        ttlMs: env.SCHEMA_CACHE_TTL_MS
+      }
+    },
+    sellerApiKeyUsage: {
+      retentionDays: env.SELLER_API_KEY_USAGE_RETENTION_DAYS
+    },
+    webhookDelivery: {
+      maxInFlightGlobal: env.WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL,
+      maxInFlightPerSeller: env.WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER,
+      maxQueueDepth: env.WEBHOOK_DELIVERY_MAX_QUEUE_DEPTH,
+      maxAttempts: env.WEBHOOK_DELIVERY_MAX_ATTEMPTS,
+      requestTimeoutMs: env.WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS,
+      initialBackoffMs: env.WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS,
+      maxBackoffMs: env.WEBHOOK_DELIVERY_MAX_BACKOFF_MS,
+      deferMs: env.WEBHOOK_DELIVERY_DEFER_MS,
+      leaseTtlMs: env.WEBHOOK_DELIVERY_LEASE_TTL_MS,
+      circuit: {
+        failureThreshold: env.WEBHOOK_DELIVERY_CIRCUIT_FAILURE_THRESHOLD,
+        cooldownMs: env.WEBHOOK_DELIVERY_CIRCUIT_COOLDOWN_MS,
+        halfOpenMaxProbes: env.WEBHOOK_DELIVERY_CIRCUIT_HALF_OPEN_MAX_PROBES
+      }
+    },
     networks
   };
 }
@@ -1063,6 +1243,30 @@ function assertEnvironmentConfiguration(
 
   if (env.MCP_TOOL_CONCURRENCY_PER_CLIENT > env.MCP_TOOL_CONCURRENCY_GLOBAL) {
     throw new Error("MCP_TOOL_CONCURRENCY_PER_CLIENT must not exceed MCP_TOOL_CONCURRENCY_GLOBAL.");
+  }
+
+  if (env.WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER > env.WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL) {
+    throw new Error(
+      "WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER must not exceed WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL."
+    );
+  }
+  if (env.WEBHOOK_DELIVERY_MAX_BACKOFF_MS < env.WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS) {
+    throw new Error(
+      "WEBHOOK_DELIVERY_MAX_BACKOFF_MS must not be below WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS."
+    );
+  }
+  if (env.WEBHOOK_DELIVERY_LEASE_TTL_MS < env.WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS) {
+    throw new Error(
+      "WEBHOOK_DELIVERY_LEASE_TTL_MS must not be below WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS."
+    );
+  }
+  if (
+    env.WEBHOOK_DELIVERY_CIRCUIT_HALF_OPEN_MAX_PROBES >
+    env.WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER
+  ) {
+    throw new Error(
+      "WEBHOOK_DELIVERY_CIRCUIT_HALF_OPEN_MAX_PROBES must not exceed WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER."
+    );
   }
 
   const feeCeilingStroops =

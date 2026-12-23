@@ -116,6 +116,23 @@
 | ----------------------------- | ------ | -------- | ------------ | ----------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EVENT_STREAM_SIGNING_SECRET` | string | Optional | `<redacted>` | secret      | api   | Secret used to sign event-stream payloads. When unset, signed event streams are unavailable. Supply via the hosting provider's secret manager; never commit a value. |
 
+## Webhook delivery
+
+| Key                                             | Type    | Required | Default  | Sensitivity | Owner       | Description                                                                                                                                    |
+| ----------------------------------------------- | ------- | -------- | -------- | ----------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBHOOK_DELIVERY_CIRCUIT_COOLDOWN_MS`          | integer | Optional | `60000`  | non-secret  | worker      | Time in milliseconds a destination circuit stays open before half-open probes.                                                                 |
+| `WEBHOOK_DELIVERY_CIRCUIT_FAILURE_THRESHOLD`    | integer | Optional | `5`      | non-secret  | worker      | Consecutive retriable failures before one destination circuit opens.                                                                           |
+| `WEBHOOK_DELIVERY_CIRCUIT_HALF_OPEN_MAX_PROBES` | integer | Optional | `1`      | non-secret  | worker      | Maximum concurrent probe deliveries allowed for a half-open destination circuit. Must not exceed WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER.    |
+| `WEBHOOK_DELIVERY_DEFER_MS`                     | integer | Optional | `5000`   | non-secret  | worker      | Delay in milliseconds before retrying a deferred webhook delivery.                                                                             |
+| `WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS`           | integer | Optional | `5000`   | non-secret  | worker      | Initial retry delay in milliseconds before exponential webhook backoff.                                                                        |
+| `WEBHOOK_DELIVERY_LEASE_TTL_MS`                 | integer | Optional | `60000`  | non-secret  | worker      | Lifetime of a webhook delivery admission lease in Redis. Must not be below WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS.                                |
+| `WEBHOOK_DELIVERY_MAX_ATTEMPTS`                 | integer | Optional | `5`      | non-secret  | worker      | Maximum attempts for one webhook delivery event.                                                                                               |
+| `WEBHOOK_DELIVERY_MAX_BACKOFF_MS`               | integer | Optional | `300000` | non-secret  | worker      | Upper bound in milliseconds for webhook retry delays. Must not be below WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS.                                   |
+| `WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL`         | integer | Optional | `50`     | non-secret  | worker      | Maximum number of webhook deliveries in flight across the worker.                                                                              |
+| `WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_SELLER`     | integer | Optional | `5`      | non-secret  | worker      | Maximum number of webhook deliveries in flight for one seller. Must not exceed WEBHOOK_DELIVERY_MAX_IN_FLIGHT_GLOBAL.                          |
+| `WEBHOOK_DELIVERY_MAX_QUEUE_DEPTH`              | integer | Optional | `10000`  | non-secret  | api, worker | Maximum number of waiting, active, and delayed webhook jobs permitted at once. Further deliveries are rejected explicitly rather than dropped. |
+| `WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS`           | integer | Optional | `10000`  | non-secret  | worker      | Outbound webhook request timeout in milliseconds.                                                                                              |
+
 ## Additional runtime keys (not validated by loadConfig)
 
 | Key                          | Type         | Required    | Default                 | Sensitivity | Owner            | Description                                                                                                                                                                                                                                                                                               |

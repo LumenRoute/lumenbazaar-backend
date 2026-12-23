@@ -23,6 +23,7 @@ pnpm tsx scripts/backup.ts --generate-key
 ```
 
 Output:
+
 ```
 Generated new AES-256 encryption key (base64):
 <32-byte base64 string>
@@ -31,6 +32,7 @@ Store this key securely. Set as BACKUP_ENCRYPTION_KEY environment variable.
 ```
 
 **Storage Requirements:**
+
 - Store the key in a secure secrets manager (e.g., AWS Secrets Manager, Azure Key Vault, HashiCorp Vault)
 - **Never** commit the key to version control
 - **Never** share the key via email or chat
@@ -67,6 +69,7 @@ Creates two files in `BACKUP_OUTPUT_DIR`:
 2. **`backup-<timestamp>.sql.enc.manifest.json`** - Unencrypted manifest with metadata
 
 Example manifest:
+
 ```json
 {
   "timestamp": "2024-11-18T14:30:00.000Z",
@@ -107,6 +110,7 @@ pnpm tsx scripts/verify-backup.ts ./backups/backup-<timestamp>.sql.enc
 ```
 
 Verification checks:
+
 1. ✓ Manifest file exists and is readable
 2. ✓ SHA-256 checksum matches (detects file corruption or tampering)
 3. ✓ Encryption key is valid and correct length
@@ -141,12 +145,12 @@ Manifest file: ./backups/backup-1234567890000.sql.enc.manifest.json
 
 ### Failure Modes
 
-| Error | Cause | Action |
-| --- | --- | --- |
-| "Checksum mismatch" | File corrupted or tampered | Restore from another copy; verify storage integrity |
-| "BACKUP_ENCRYPTION_KEY not found" | Key not set | Export correct key to environment |
-| "Key must be exactly 32 bytes" | Invalid key format | Generate new key or verify base64 encoding |
-| "Decryption failed (wrong key?)" | Wrong encryption key used | Verify key matches backup's creation key |
+| Error                             | Cause                      | Action                                              |
+| --------------------------------- | -------------------------- | --------------------------------------------------- |
+| "Checksum mismatch"               | File corrupted or tampered | Restore from another copy; verify storage integrity |
+| "BACKUP_ENCRYPTION_KEY not found" | Key not set                | Export correct key to environment                   |
+| "Key must be exactly 32 bytes"    | Invalid key format         | Generate new key or verify base64 encoding          |
+| "Decryption failed (wrong key?)"  | Wrong encryption key used  | Verify key matches backup's creation key            |
 
 ## Restoring from Backup
 
@@ -275,6 +279,7 @@ pnpm tsx scripts/backup-recovery-drill.ts
 ```
 
 Drill output includes:
+
 - ✓ Pass/fail status for each stage
 - Recovery Time Objective (RTO) in milliseconds per stage
 - Total drill duration
@@ -289,7 +294,7 @@ Add to CI/CD workflow or cron:
 name: Backup Recovery Drill
 on:
   schedule:
-    - cron: "0 2 * * 0"  # Weekly at 2 AM Sunday
+    - cron: "0 2 * * 0" # Weekly at 2 AM Sunday
 
 jobs:
   drill:
@@ -324,6 +329,7 @@ jobs:
 - **Total**: ~15–40 seconds
 
 Significantly longer times indicate:
+
 - Large database or slow disk I/O
 - Network latency to database server
 - Resource contention
@@ -383,12 +389,12 @@ For issues:
 
 ## Appendix: Command Reference
 
-| Task | Command |
-| --- | --- |
-| Generate key | `pnpm tsx scripts/backup.ts --generate-key` |
-| Create backup | `pnpm tsx scripts/backup.ts` |
-| Verify backup | `pnpm tsx scripts/verify-backup.ts <path>` |
-| Restore backup | `pnpm tsx scripts/restore-backup.ts <path>` |
-| Reconcile data | `pnpm tsx scripts/reconcile-backup.ts <db-url>` |
-| Run drill | `pnpm tsx scripts/backup-recovery-drill.ts` |
-| Cleanup databases | `pnpm tsx scripts/migrations.mjs cleanup` |
+| Task              | Command                                         |
+| ----------------- | ----------------------------------------------- |
+| Generate key      | `pnpm tsx scripts/backup.ts --generate-key`     |
+| Create backup     | `pnpm tsx scripts/backup.ts`                    |
+| Verify backup     | `pnpm tsx scripts/verify-backup.ts <path>`      |
+| Restore backup    | `pnpm tsx scripts/restore-backup.ts <path>`     |
+| Reconcile data    | `pnpm tsx scripts/reconcile-backup.ts <db-url>` |
+| Run drill         | `pnpm tsx scripts/backup-recovery-drill.ts`     |
+| Cleanup databases | `pnpm tsx scripts/migrations.mjs cleanup`       |

@@ -52,10 +52,7 @@ export function generateLinkHeader(options: LinkHeaderOptions): string | null {
  * Set the Link header on a Fastify reply, or delete it if no link relations
  * can be produced (both cursors are null).
  */
-export function setLinkHeader(
-  reply: FastifyReply,
-  options: LinkHeaderOptions
-): void {
+export function setLinkHeader(reply: FastifyReply, options: LinkHeaderOptions): void {
   const linkHeader = generateLinkHeader(options);
   if (linkHeader) {
     reply.header("link", linkHeader);

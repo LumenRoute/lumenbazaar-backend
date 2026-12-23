@@ -11,6 +11,7 @@ git checkout -b backend/add-structured-public-error-catalog
 ```
 
 Expected output:
+
 ```
 Switched to a new branch 'backend/add-structured-public-error-catalog'
 ```
@@ -48,6 +49,7 @@ npm run error-catalog:check
 ```
 
 Expected output:
+
 ```
 ✅ Error catalog is up to date
 ```
@@ -59,6 +61,7 @@ npm run check
 ```
 
 This runs:
+
 - Prisma generation
 - OpenAPI validation
 - Error catalog validation
@@ -77,6 +80,7 @@ npm test
 ```
 
 Expected output:
+
 ```
 ✓ packages/shared/src/errorCatalog.test.ts (25+ tests)
 
@@ -100,6 +104,7 @@ git add IMPLEMENTATION_SUMMARY_#111.md
 ```
 
 Verify:
+
 ```powershell
 git status
 ```
@@ -171,6 +176,7 @@ git log --oneline -n 1
 ```
 
 Expected output:
+
 ```
 abc1234 feat: add structured public error catalog (#111)
 ```
@@ -182,6 +188,7 @@ git push -u origin backend/add-structured-public-error-catalog
 ```
 
 Expected output:
+
 ```
 Enumerating objects: XX, done.
 Counting objects: 100% (XX/XX), done.
@@ -200,6 +207,7 @@ gh pr create --title "feat: add structured public error catalog (#111)" --body "
 ```
 
 Expected output:
+
 ```
 ✓ Created pull request #XXX
 ```
@@ -209,6 +217,7 @@ Expected output:
 After running these commands, you'll have:
 
 ✅ **Committed Files** (10):
+
 - packages/shared/src/errorCatalog.ts
 - packages/shared/src/errorCatalog.test.ts
 - packages/shared/src/index.ts
@@ -217,10 +226,11 @@ After running these commands, you'll have:
 - docs/api/error-catalog.md
 - docs/api/ERROR_HANDLING.md
 - package.json
-- AUDIT_REPORT_#111.md
-- IMPLEMENTATION_SUMMARY_#111.md
+- AUDIT*REPORT*#111.md
+- IMPLEMENTATION*SUMMARY*#111.md
 
 ✅ **Test Results**:
+
 - 25+ focused assertions pass
 - All error codes documented and validated
 - Safe message redaction working
@@ -228,12 +238,14 @@ After running these commands, you'll have:
 - Determinism verified
 
 ✅ **CI Checks**:
+
 - `pnpm check` passes (all sub-checks pass)
 - Error catalog is up to date
 - No stale or undocumented errors
 - All required fields present
 
 ✅ **Build Output**:
+
 - error-catalog.json generated (deterministic)
 - error-catalog.md generated (human-readable)
 - No TypeScript errors
@@ -245,6 +257,7 @@ After running these commands, you'll have:
 ### Error: "git checkout -b" fails with "already exists"
 
 Solution: Use a different branch name or delete the existing branch:
+
 ```powershell
 git branch -D backend/add-structured-public-error-catalog
 git checkout -b backend/add-structured-public-error-catalog
@@ -253,12 +266,14 @@ git checkout -b backend/add-structured-public-error-catalog
 ### Error: "pnpm check" fails
 
 Solution: Verify all files are present:
+
 ```powershell
 $files = @("packages/shared/src/errorCatalog.ts", "scripts/generate-error-catalog.ts", "docs/api/error-catalog.json", "docs/api/error-catalog.md")
 foreach ($file in $files) { if (-not (Test-Path $file)) { Write-Host "Missing: $file" } }
 ```
 
 Then run:
+
 ```powershell
 pnpm error-catalog:generate
 pnpm check
@@ -267,6 +282,7 @@ pnpm check
 ### Error: Tests fail
 
 Solution: Ensure error catalog is valid:
+
 ```powershell
 pnpm error-catalog:generate
 pnpm test
@@ -275,6 +291,7 @@ pnpm test
 ### Error: Commit fails with pre-commit hooks
 
 Solution: Commit without hooks (only if hooks are interfering):
+
 ```powershell
 git commit --no-verify -m "feat: add structured public error catalog (#111)
 
@@ -325,7 +342,7 @@ Implements GitHub Issue #111: Add structured public error catalog.
 ✅ CI guard prevents future stale catalogs  
 ✅ Safe messages validated (no secrets, internals, identifiers)  
 ✅ Deterministic generation (stable across runs)  
-✅ Comprehensive test coverage  
+✅ Comprehensive test coverage
 ```
 
 ---

@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { createCorrelationId, getCorrelationId, LumenError, type Receipt } from "@lumenbazaar/shared";
+import {
+  createCorrelationId,
+  getCorrelationId,
+  LumenError,
+  type Receipt
+} from "@lumenbazaar/shared";
 
 export type CreateReceiptInput = Omit<
   Receipt,
@@ -23,7 +28,10 @@ export class InMemoryReceiptStore implements ReceiptStore {
     if (existingId !== undefined) {
       const existing = this.receipts.get(existingId);
       if (existing?.status === "finalized") {
-        throw new LumenError("REPLAY_DETECTED", "Finalized receipt evidence cannot be overwritten.");
+        throw new LumenError(
+          "REPLAY_DETECTED",
+          "Finalized receipt evidence cannot be overwritten."
+        );
       }
       throw new LumenError("REPLAY_DETECTED", "Payment evidence already exists.");
     }

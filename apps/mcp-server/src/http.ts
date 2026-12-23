@@ -21,6 +21,8 @@ import { BackendClient } from "./client.js";
 import { createMcpServer, mcpToolSchemaDocument } from "./server.js";
 import { createMcpMetricsService, mcpMetricRoute, type McpMetricsService } from "./metrics.js";
 import { type McpToolCapabilities } from "./tools.js";
+import { buildCapabilityDocument, computeCapabilityEtag, etagMatches } from "./capabilities.js";
+import { resolveMcpToolConcurrencyLimits, type McpToolConcurrencyLimits } from "./concurrency.js";
 import {
   buildCapabilityDocument,
   computeCapabilityEtag,
@@ -439,14 +441,13 @@ async function handleMcpHttpRequestInner(
   if (requestPath === "/capabilities") {
     if (request.method !== "GET") return methodNotAllowed(response);
     const capabilities = await probeCapabilities(options.capabilityProvider);
-    const concurrency = resolveMcpToolConcurrencyLimits(
-      options.concurrencyLimits ?? {}
-    );
+    const concurrency = resolveMcpToolConcurrencyLimits(options.concurrencyLimits ?? {});
     const responsePolicy = options.responsePolicy ?? defaultMcpResponsePolicy;
     const requestGuard = options.requestGuard;
-    const guardLimits = requestGuard === undefined
-      ? { limit: 120, windowMs: 60_000, maxBodyBytes: 1024 * 1024 }
-      : requestGuard.limits();
+    const guardLimits =
+      requestGuard === undefined
+        ? { limit: 120, windowMs: 60_000, maxBodyBytes: 1024 * 1024 }
+        : requestGuard.limits();
     const { document, lastModified } = buildCapabilityDocument({
       capabilities,
       server: { name: serviceName, version: "0.1.0", commit: getReleaseCommit() },

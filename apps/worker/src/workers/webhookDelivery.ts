@@ -13,9 +13,7 @@ import {
   WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS,
   shouldSkipSuspendedSellerWork,
   type SellerStatusResolver,
-  detectDNSRebinding,
-  validateRedirectTarget,
-  validateHostnameResolution
+  detectDNSRebinding
 } from "@lumenbazaar/shared";
 
 /**
@@ -67,6 +65,14 @@ export function computeBackoffDelay(
   return Math.floor(exponentialDelay + jitter);
 }
 
+export type WebhookDeliveryRuntimeOptions = {
+  resolveSellerStatus?: SellerStatusResolver;
+  requestTimeoutMs?: number;
+  maxAttempts?: number;
+  initialBackoffMs?: number;
+  maxBackoffMs?: number;
+};
+
 /**
  * Deliver a webhook to an endpoint.
  * Includes HMAC-SHA256 signing, timeout handling, DNS rebinding detection,
@@ -87,9 +93,15 @@ export function computeBackoffDelay(
  */
 export async function deliverWebhook(
   input: WebhookDeliveryJobInput,
-  options: { resolveSellerStatus?: SellerStatusResolver } = {}
+  options: WebhookDeliveryRuntimeOptions = {}
 ): Promise<WebhookDeliveryResult> {
   const startTime = Date.now();
+  const requestTimeoutMs = options.requestTimeoutMs ?? WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS;
+  const maxAttempts = options.maxAttempts ?? WEBHOOK_MAX_DELIVERY_ATTEMPTS;
+  const initialBackoffMs = options.initialBackoffMs ?? WEBHOOK_DELIVERY_INITIAL_BACKOFF_MS;
+  const maxBackoffMs = options.maxBackoffMs ?? Number.MAX_SAFE_INTEGER;
+  const computeDelay = (attemptNumber: number) =>
+    Math.min(maxBackoffMs, computeBackoffDelay(attemptNumber, initialBackoffMs));
 
   if (options.resolveSellerStatus !== undefined) {
     const sellerStatus = await options.resolveSellerStatus(input.sellerId);
@@ -166,7 +178,7 @@ export async function deliverWebhook(
       method: "POST",
       headers,
       body: rawBody,
-      signal: AbortSignal.timeout(WEBHOOK_DELIVERY_REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(requestTimeoutMs),
       // Explicitly disable redirects to prevent SSRF/bounce attacks
       redirect: "error"
     });
@@ -197,7 +209,7 @@ export async function deliverWebhook(
     // Don't retry 4xx errors (except 408, 429, 503 which are retriable)
     const shouldRetry =
       (isServerError || statusCode === 408 || statusCode === 429 || statusCode === 503) &&
-      input.attemptNumber < WEBHOOK_MAX_DELIVERY_ATTEMPTS;
+      input.attemptNumber < maxAttempts;
 
     return {
       success: false,
@@ -205,7 +217,7 @@ export async function deliverWebhook(
       latencyMs,
       responseBodyTruncated,
       shouldRetry,
-      nextAttemptDelayMs: shouldRetry ? computeBackoffDelay(input.attemptNumber) : undefined
+      ...(shouldRetry ? { nextAttemptDelayMs: computeDelay(input.attemptNumber) } : {})
     };
   } catch (error) {
     const latencyMs = Date.now() - startTime;
@@ -228,10 +240,10 @@ export async function deliverWebhook(
 
       shouldRetry =
         !notRetriableErrors.some((msg) => message.includes(msg)) &&
-        input.attemptNumber < WEBHOOK_MAX_DELIVERY_ATTEMPTS;
+        input.attemptNumber < maxAttempts;
 
       if (shouldRetry) {
-        nextAttemptDelayMs = computeBackoffDelay(input.attemptNumber);
+        nextAttemptDelayMs = computeDelay(input.attemptNumber);
       }
     }
 
@@ -240,7 +252,7 @@ export async function deliverWebhook(
       latencyMs,
       errorClass,
       shouldRetry,
-      nextAttemptDelayMs
+      ...(nextAttemptDelayMs === undefined ? {} : { nextAttemptDelayMs })
     };
   }
 }
@@ -316,8 +328,8 @@ export function createWebhookDeliveryAttemptRecord(
     responseBodyTruncated: result.responseBodyTruncated ?? null,
     latencyMs: result.latencyMs,
     errorClass: result.errorClass ?? null,
-    ssrfBlocked: result.ssrfBlocked,
-    ssrfBlockReason: result.ssrfBlockReason,
+    ...(result.ssrfBlocked === undefined ? {} : { ssrfBlocked: result.ssrfBlocked }),
+    ...(result.ssrfBlockReason === undefined ? {} : { ssrfBlockReason: result.ssrfBlockReason }),
     createdAt: new Date().toISOString()
   };
 }

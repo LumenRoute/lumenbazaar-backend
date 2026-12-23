@@ -156,7 +156,11 @@ export const webhookDeliverySchemaV1 = z.object({
   payload: z.record(z.string(), z.unknown()).describe("Webhook payload (WebhookPayload structure)"),
   secret: z.string().describe("Current secret for HMAC-SHA256 signing"),
   previousSecrets: z.array(z.string()).optional().describe("Previous secrets in rotation window"),
-  attemptNumber: z.number().int().min(0).describe("Attempt number (0-indexed)")
+  attemptNumber: z.number().int().min(0).describe("Attempt number (0-indexed)"),
+  initialResolvedIPs: z
+    .array(z.string())
+    .optional()
+    .describe("IPs resolved during endpoint validation")
 });
 
 export type WebhookDeliveryPayload = z.infer<typeof webhookDeliverySchemaV1>;

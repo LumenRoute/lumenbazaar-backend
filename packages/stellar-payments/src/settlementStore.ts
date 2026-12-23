@@ -25,7 +25,10 @@ export type CreateSettlementInput = {
 export type SettlementStore = {
   createSettlement: (input: CreateSettlementInput) => Promise<Settlement>;
   getSettlementByAttempt: (paymentAttemptId: string) => Promise<Settlement | undefined>;
-  getSettlementByTransactionHash: (transactionHash: string, network: string) => Promise<Settlement | undefined>;
+  getSettlementByTransactionHash: (
+    transactionHash: string,
+    network: string
+  ) => Promise<Settlement | undefined>;
 };
 
 export class InMemorySettlementStore implements SettlementStore {
@@ -38,7 +41,10 @@ export class InMemorySettlementStore implements SettlementStore {
       throw new LumenError("REPLAY_DETECTED", "Payment attempt has already been settled.");
     }
 
-    if (input.transactionHash !== undefined && this.byTransactionHash.has(`${input.network}:${input.transactionHash}`)) {
+    if (
+      input.transactionHash !== undefined &&
+      this.byTransactionHash.has(`${input.network}:${input.transactionHash}`)
+    ) {
       throw new LumenError("REPLAY_DETECTED", "Settlement transaction hash already exists.");
     }
 
@@ -65,7 +71,10 @@ export class InMemorySettlementStore implements SettlementStore {
     this.byAttempt.set(input.paymentAttemptId, settlement.id);
 
     if (settlement.transactionHash !== null) {
-      this.byTransactionHash.set(`${settlement.network}:${settlement.transactionHash}`, settlement.id);
+      this.byTransactionHash.set(
+        `${settlement.network}:${settlement.transactionHash}`,
+        settlement.id
+      );
     }
 
     return settlement;

@@ -1,8 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import {
-  createDisposableTestDatabase,
-  runMigrations,
-} from "../packages/testkit/src/database.js";
+import { createDisposableTestDatabase, runMigrations } from "../packages/testkit/src/database.js";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -130,9 +127,7 @@ describe("Encrypted Backup and Restore System", () => {
 
       // Tamper with data
       const tamperedData = Buffer.concat([Buffer.from("X"), data]);
-      const tamperedChecksum = createHash("sha256")
-        .update(tamperedData)
-        .digest("hex");
+      const tamperedChecksum = createHash("sha256").update(tamperedData).digest("hex");
 
       expect(originalChecksum).not.toBe(tamperedChecksum);
     });
@@ -215,7 +210,7 @@ describe("Encrypted Backup and Restore System", () => {
         "lumenbazaar_prod",
         "lumenbazaar_production",
         "production",
-        "lumenbazaar",
+        "lumenbazaar"
       ];
 
       for (const dbName of prodDatabases) {
@@ -227,11 +222,7 @@ describe("Encrypted Backup and Restore System", () => {
           }
         }
         // At least the explicit names should be detected
-        if (
-          dbName.includes("prod") ||
-          dbName === "lumenbazaar" ||
-          dbName === "production"
-        ) {
+        if (dbName.includes("prod") || dbName === "lumenbazaar" || dbName === "production") {
           expect(matches).toBe(true);
         }
       }
@@ -271,9 +262,9 @@ describe("Encrypted Backup and Restore System", () => {
         rtoByStage: {
           "Create backup": 3000,
           "Verify backup": 2000,
-          "Restore": 10000,
-          "Reconcile": 3000,
-        },
+          Restore: 10000,
+          Reconcile: 3000
+        }
       };
 
       const reportJson = JSON.stringify(report);
@@ -294,14 +285,14 @@ describe("Encrypted Backup and Restore System", () => {
             name: "Create backup",
             status: "passed",
             startMs: 1000,
-            endMs: 4000,
-          },
+            endMs: 4000
+          }
         ],
         recordCounts: {
           PaymentAttempt: 5230,
           Settlement: 5200,
-          Receipt: 5200,
-        },
+          Receipt: 5200
+        }
       };
 
       const reportJson = JSON.stringify(report);
@@ -323,12 +314,12 @@ describe("Encrypted Backup and Restore System", () => {
           Seller: 1,
           PaymentAttempt: 1,
           Settlement: 1,
-          Receipt: 1,
+          Receipt: 1
         },
         checksum: "abc123def456",
         encryptionAlgorithm: "aes-256-gcm",
         iv: "base64encodediv",
-        authTag: "base64authTag",
+        authTag: "base64authTag"
       };
 
       expect(manifest).toHaveProperty("timestamp");
@@ -356,7 +347,7 @@ describe("Encrypted Backup and Restore System", () => {
       const record = {
         id: "attempt1",
         idempotencyKey: "idempotency-1",
-        status: "verified",
+        status: "verified"
       };
 
       expect(hasIdempotencyKey(record)).toBe(true);
@@ -370,7 +361,7 @@ describe("Encrypted Backup and Restore System", () => {
       const record = {
         id: "attempt1",
         idempotencyKey: null,
-        status: "verified",
+        status: "verified"
       };
 
       expect(hasIdempotencyKey(record)).toBe(false);

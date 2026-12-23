@@ -188,6 +188,21 @@ export async function handleSettlementConfirmation(
     return;
   }
 
+  const settledAt = new Date();
+  const evidenceHash = createHash("sha256")
+    .update(
+      [
+        attempt.id,
+        attempt.paymentHash,
+        transactionHash,
+        String(state.ledger),
+        settlement.network,
+        settlement.amount.toString(),
+        settlement.assetIssuer
+      ].join(":"),
+      "utf8"
+    )
+    .digest("hex");
   // A settlement that is already final keeps its recorded facts; only a missing
   // receipt and the reconciliation bookkeeping are completed below.
   const alreadyFinal = isFinalSettlement(settlement);

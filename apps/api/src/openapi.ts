@@ -303,7 +303,7 @@ const varyApiKeyHeader: Record<string, unknown> = {
 
 const linkHeader: Record<string, unknown> = {
   description:
-    "RFC 5988 Link header for cursor-paginated list responses. Contains rel=\"next\" and/or rel=\"prev\" links to navigate pages. The next link is omitted on the last page; the prev link is omitted on the first page. All query parameters including filters are preserved in link targets.",
+    'RFC 5988 Link header for cursor-paginated list responses. Contains rel="next" and/or rel="prev" links to navigate pages. The next link is omitted on the last page; the prev link is omitted on the first page. All query parameters including filters are preserved in link targets.',
   schema: { type: "string" }
 };
 
@@ -1983,9 +1983,7 @@ export function buildOpenApiSpec(
       ...(contract.privateResponse === true
         ? { "cache-control": privateCacheControlHeader, vary: varyApiKeyHeader }
         : {}),
-      ...(contract.cursorPaginated === true
-        ? { link: linkHeader }
-        : {})
+      ...(contract.cursorPaginated === true ? { link: linkHeader } : {})
     };
     pathItem[contract.method] = {
       operationId: contract.operationId,

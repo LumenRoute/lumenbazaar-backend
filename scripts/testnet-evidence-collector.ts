@@ -417,11 +417,7 @@ function extractSchemes(supportedObj: Record<string, unknown>): Array<{
 
   return kinds
     .filter(
-      (kind) =>
-        typeof kind === "object" &&
-        kind !== null &&
-        "scheme" in kind &&
-        "network" in kind
+      (kind) => typeof kind === "object" && kind !== null && "scheme" in kind && "network" in kind
     )
     .map((kind) => ({
       scheme: String((kind as Record<string, unknown>).scheme),
@@ -499,9 +495,7 @@ function sha256(value: string): string {
 /**
  * Verify evidence collection integrity
  */
-export function verifyEvidenceIntegrity(
-  evidence: EvidenceCollection
-): {
+export function verifyEvidenceIntegrity(evidence: EvidenceCollection): {
   valid: boolean;
   errors: string[];
 } {
@@ -545,7 +539,10 @@ export function verifyEvidenceIntegrity(
   }
 
   // Verify evidence chain
-  if (!Array.isArray(evidence.integrity.evidenceChain) || evidence.integrity.evidenceChain.length === 0) {
+  if (
+    !Array.isArray(evidence.integrity.evidenceChain) ||
+    evidence.integrity.evidenceChain.length === 0
+  ) {
     errors.push("Empty or missing evidence chain");
   }
 

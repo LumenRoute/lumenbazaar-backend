@@ -300,7 +300,9 @@ describe("Webhook Service - SSRF Protection Integration", () => {
     });
 
     it("handles URL with path containing special characters", () => {
-      const url = validateWebhookUrl("https://example.com/webhook/path-with-dashes_and_underscores");
+      const url = validateWebhookUrl(
+        "https://example.com/webhook/path-with-dashes_and_underscores"
+      );
       expect(url.hostname).toBe("example.com");
     });
 
@@ -370,7 +372,9 @@ describe("Webhook Service - SSRF Protection Integration", () => {
     });
 
     it("rejects attempt to bypass validation with IPv6 loopback", () => {
-      expect(() => validateWebhookUrl("https://[0000:0000:0000:0000:0000:0000:0000:0001]/webhook")).toThrow();
+      expect(() =>
+        validateWebhookUrl("https://[0000:0000:0000:0000:0000:0000:0000:0001]/webhook")
+      ).toThrow();
     });
 
     it("rejects attempt to bypass validation with octal representation (if supported)", () => {

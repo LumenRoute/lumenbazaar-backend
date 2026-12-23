@@ -20,7 +20,7 @@ describe("SettlementService cancellation", () => {
     const attemptStore = new InMemoryPaymentAttemptStore();
     const settlementStore = new InMemorySettlementStore();
     const config = loadConfig({ STELLAR_TESTNET_USDC_CONTRACT_ID: testAssetContractId });
-    
+
     // Create a slow adapter that can be cancelled
     const slowAdapter: X402StellarAdapter = {
       async verifyExact() {
@@ -61,7 +61,7 @@ describe("SettlementService cancellation", () => {
 
     // Start settlement and cancel it
     const settlementPromise = settlement.settle(testPaymentRequest, { signal });
-    
+
     // Cancel after a short delay
     setTimeout(() => controller.abort(), 50);
 
@@ -120,9 +120,7 @@ describe("SettlementService cancellation", () => {
     // Cancel during verification
     setTimeout(() => controller.abort(), 50);
 
-    await expect(settlement.settle(testPaymentRequest, { signal })).rejects.toThrow(
-      "AbortError"
-    );
+    await expect(settlement.settle(testPaymentRequest, { signal })).rejects.toThrow("AbortError");
 
     // Verify was called but cancelled
     expect(verifyExact).toHaveBeenCalled();
@@ -170,9 +168,7 @@ describe("SettlementService cancellation", () => {
     const controller = new AbortController();
     const signal = controller.signal;
 
-    await expect(
-      settlement.settle(testPaymentRequest, { signal })
-    ).resolves.toBeDefined();
+    await expect(settlement.settle(testPaymentRequest, { signal })).resolves.toBeDefined();
 
     // Signal should have been passed to the adapter
     expect(receivedSignal).toBe(signal);
@@ -215,8 +211,8 @@ describe("SettlementService cancellation", () => {
     controller.abort();
 
     // Settlement should exit early without database lookups
-    await expect(settlement.settle(testPaymentRequest, { signal: controller.signal })).rejects.toThrow(
-      "AbortError"
-    );
+    await expect(
+      settlement.settle(testPaymentRequest, { signal: controller.signal })
+    ).rejects.toThrow("AbortError");
   });
 });

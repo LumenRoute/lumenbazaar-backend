@@ -10,7 +10,11 @@ import {
   runTestnetE2ESuite,
   createOfficialTestnetSigner
 } from "./testnet-e2e-suite.js";
-import type { PaymentRequirements, PaymentPayload, ReceiptResult } from "../packages/buyer-sdk/src/index.js";
+import type {
+  PaymentRequirements,
+  PaymentPayload,
+  ReceiptResult
+} from "../packages/buyer-sdk/src/index.js";
 
 /**
  * Integration tests for testnet e2e suite
@@ -64,7 +68,8 @@ const mockProbeEvidence: TestnetProbeEvidence = {
 const mockRequirements: PaymentRequirements = {
   scheme: "exact",
   network: "stellar:testnet",
-  asset: "USDC:GDZST3XVCDTUJ76ZAV2HA72KYRTYKYI6YLJVMQ5DNPMJR7BKQW5EBXM:CAQAAE5BBKEWBLZX2Q5QIWZDWLKR3SXI5YLNPVIVJ2YVJKPLGOMF6LTHL",
+  asset:
+    "USDC:GDZST3XVCDTUJ76ZAV2HA72KYRTYKYI6YLJVMQ5DNPMJR7BKQW5EBXM:CAQAAE5BBKEWBLZX2Q5QIWZDWLKR3SXI5YLNPVIVJ2YVJKPLGOMF6LTHL",
   amount: "1.0000000",
   payTo: "GDZST3XVCDTUJ76ZAV2HA72KYRTYKYI6YLJVMQ5DNPMJR7BKQW5EBXM"
 };
@@ -100,10 +105,9 @@ describe("Testnet E2E Suite - Smoke Mode", () => {
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       }
       if (url.includes("/version")) {
-        return new Response(
-          JSON.stringify({ commit: "a".repeat(40), app: "api" }),
-          { status: 200 }
-        );
+        return new Response(JSON.stringify({ commit: "a".repeat(40), app: "api" }), {
+          status: 200
+        });
       }
       if (url.includes("/metrics")) {
         return new Response("lumenbazaar_api_uptime_seconds 100", { status: 200 });
@@ -196,11 +200,7 @@ describe("Testnet E2E Suite - Full Mode", () => {
       receipt: async () => mockReceipt
     };
 
-    const evidence = await runTestnetE2ESuite(
-      mockManifest,
-      mockProbeEvidence,
-      mockDependencies
-    );
+    const evidence = await runTestnetE2ESuite(mockManifest, mockProbeEvidence, mockDependencies);
 
     expect(evidence).toBeDefined();
     expect(evidence.mode).toBe("full");
@@ -247,11 +247,7 @@ describe("Testnet E2E Suite - Full Mode", () => {
       receipt: async () => mockReceipt
     };
 
-    const evidence = await runTestnetE2ESuite(
-      mockManifest,
-      mockProbeEvidence,
-      mockDependencies
-    );
+    const evidence = await runTestnetE2ESuite(mockManifest, mockProbeEvidence, mockDependencies);
 
     expect(evidence.replayRejection.errorCode).toContain("REPLAY");
     expect(evidence.summary.replayBlocked).toBe(true);
@@ -280,11 +276,7 @@ describe("Testnet E2E Suite - Full Mode", () => {
       receipt: async () => mockReceipt
     };
 
-    const evidence = await runTestnetE2ESuite(
-      mockManifest,
-      mockProbeEvidence,
-      mockDependencies
-    );
+    const evidence = await runTestnetE2ESuite(mockManifest, mockProbeEvidence, mockDependencies);
 
     expect(evidence.durableVerification.receiptPersisted).toBe(true);
     expect(evidence.durableVerification.settlementIdempotent).toBe(true);
@@ -365,11 +357,7 @@ describe("Testnet E2E Suite - Evidence Validation", () => {
       receipt: async () => mockReceipt
     };
 
-    const evidence = await runTestnetE2ESuite(
-      mockManifest,
-      mockProbeEvidence,
-      mockDependencies
-    );
+    const evidence = await runTestnetE2ESuite(mockManifest, mockProbeEvidence, mockDependencies);
 
     // Check deployment evidence
     expect(evidence.deployment).toBeDefined();
@@ -426,11 +414,7 @@ describe("Testnet E2E Suite - Evidence Validation", () => {
       receipt: async () => mockReceipt
     };
 
-    const evidence = await runTestnetE2ESuite(
-      mockManifest,
-      mockProbeEvidence,
-      mockDependencies
-    );
+    const evidence = await runTestnetE2ESuite(mockManifest, mockProbeEvidence, mockDependencies);
 
     expect(evidence.firstFlow.authorizationHash).toMatch(/^[a-f0-9]{64}$/);
     expect(evidence.replayRejection.replayAttemptPayload.authorizationHash).toBe(

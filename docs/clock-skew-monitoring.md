@@ -78,13 +78,13 @@ import { createClockSkewMonitor } from "@lumenbazaar/stellar-payments";
 // Create monitor with probe functions
 const monitor = createClockSkewMonitor(
   {
-    thresholdMs: 60000,              // 60 second threshold
+    thresholdMs: 60000, // 60 second threshold
     gateOperationsOnThreshold: false, // Metrics only
-    alertHysteresisMs: 60000         // 60 second hysteresis
+    alertHysteresisMs: 60000 // 60 second hysteresis
   },
-  horizonProbe,  // Probe for Horizon observations
-  rpcProbe,      // Fallback RPC probe
-  clock          // Injected clock (testing only)
+  horizonProbe, // Probe for Horizon observations
+  rpcProbe, // Fallback RPC probe
+  clock // Injected clock (testing only)
 );
 
 // Measure clock skew
@@ -148,34 +148,34 @@ type ClockSkewConfig = {
 
 ```typescript
 type ClockSkewMeasurement = {
-  skewMs: number | null;              // Positive = worker ahead, negative = behind
-  isWithinThreshold: boolean;         // true if |skewMs| ≤ threshold
+  skewMs: number | null; // Positive = worker ahead, negative = behind
+  isWithinThreshold: boolean; // true if |skewMs| ≤ threshold
   status: "unknown" | "positive" | "negative" | "nominal"; // Bounded status
-  reason?: string;                    // Stable failure reason (not raw errors)
-  absoluteSkewMs: number | null;      // Always non-negative
-  measuredAtMs: number;               // Wall-clock when measured
-  ledgerSequence: number | null;      // Latest ledger sequence
+  reason?: string; // Stable failure reason (not raw errors)
+  absoluteSkewMs: number | null; // Always non-negative
+  measuredAtMs: number; // Wall-clock when measured
+  ledgerSequence: number | null; // Latest ledger sequence
   source: "horizon" | "rpc" | "unknown"; // Where observation came from
 };
 ```
 
 ### Status Codes
 
-| Status | Meaning | Skew Range |
-|--------|---------|-----------|
-| `unknown` | Measurement unavailable (source failure or no probes) | N/A |
-| `nominal` | Within acceptable bounds | < 1 second |
-| `positive` | Worker ahead of ledger | ≥ 1 second, positive |
-| `negative` | Worker behind ledger | ≤ -1 second |
+| Status     | Meaning                                               | Skew Range           |
+| ---------- | ----------------------------------------------------- | -------------------- |
+| `unknown`  | Measurement unavailable (source failure or no probes) | N/A                  |
+| `nominal`  | Within acceptable bounds                              | < 1 second           |
+| `positive` | Worker ahead of ledger                                | ≥ 1 second, positive |
+| `negative` | Worker behind ledger                                  | ≤ -1 second          |
 
 ### Failure Reasons (when status = "unknown")
 
-| Reason | Meaning |
-|--------|---------|
-| `no_probes_configured` | No horizon or RPC probe provided |
+| Reason                 | Meaning                                        |
+| ---------------------- | ---------------------------------------------- |
+| `no_probes_configured` | No horizon or RPC probe provided               |
 | `horizon_probe_failed` | Horizon probe threw exception or returned null |
-| `rpc_probe_failed` | RPC probe threw exception or returned null |
-| `rpc_lacks_timestamp` | RPC returned ledger sequence but no close time |
+| `rpc_probe_failed`     | RPC probe threw exception or returned null     |
+| `rpc_lacks_timestamp`  | RPC returned ledger sequence but no close time |
 
 ## Metrics
 
@@ -193,6 +193,7 @@ lumenbazaar_worker_clock_skew_status{network="stellar:pubnet", status="nominal"}
 ```
 
 Bounded labels:
+
 - `network`: "stellar:testnet" or "stellar:pubnet" (others mapped to "unknown")
 - `status`: "unknown", "positive", "negative", "nominal"
 
@@ -229,7 +230,7 @@ Two alert rules are configured in `config/alerts.yml`:
 ```yaml
 alert: LumenBazaarWorkerClockSkewExceeded
 expr: lumenbazaar_worker_clock_skew_alert_active == 1
-for: 2m  # Alert fires if condition persists 2 minutes
+for: 2m # Alert fires if condition persists 2 minutes
 labels:
   severity: warning
 annotations:
@@ -243,7 +244,7 @@ annotations:
 ```yaml
 alert: LumenBazaarWorkerClockSkewMeasurementFailed
 expr: lumenbazaar_worker_clock_skew_status{status="unknown"} == 1
-for: 10m  # Alert if unknown for 10 minutes
+for: 10m # Alert if unknown for 10 minutes
 labels:
   severity: warning
 annotations:
@@ -266,6 +267,7 @@ skewMs = workerObservedAtMs - ledgerCloseTimeMs
 - **Negative skew**: Worker wall-clock is behind ledger close time
 
 Example:
+
 - Worker observes time: 2023-11-15T06:26:40Z
 - Ledger closed at: 2023-11-15T06:26:35Z
 - Skew: +5000ms (worker 5 seconds ahead)
@@ -282,6 +284,7 @@ When a probe fails or returns null:
    - Unsafe operations with excessive skew (threshold exceeded)
 
 Example failure scenarios:
+
 - Horizon endpoint returns 503 Service Unavailable
 - RPC connection times out
 - Both probes fail; monitor returns `status: "unknown"`
@@ -307,12 +310,12 @@ Prevents rapid oscillation around the threshold from generating multiple alert t
 
 ### Status Code Boundaries
 
-| Condition | Status |
-|-----------|--------|
-| `skewMs === null` | "unknown" |
-| `\|skewMs\| < 1000` | "nominal" |
-| `skewMs ≥ 1000` | "positive" |
-| `skewMs ≤ -1000` | "negative" |
+| Condition           | Status     |
+| ------------------- | ---------- |
+| `skewMs === null`   | "unknown"  |
+| `\|skewMs\| < 1000` | "nominal"  |
+| `skewMs ≥ 1000`     | "positive" |
+| `skewMs ≤ -1000`    | "negative" |
 
 The 1-second boundary (1000ms) is configurable in the monitor (see `SKEW_STATUS_THRESHOLD_MS` constant).
 
@@ -324,14 +327,15 @@ Probes must implement `ClockSkewProbe`:
 type ClockSkewProbe = () => Promise<ClockSkewObservation | null>;
 
 type ClockSkewObservation = {
-  ledgerSequence: number;           // Latest ledger sequence (required)
+  ledgerSequence: number; // Latest ledger sequence (required)
   ledgerCloseTimeIso: string | null; // ISO 8601 close time (Horizon only)
-  observedAtMs: number;             // Wall-clock when observation captured
-  source: "horizon" | "rpc";        // Source identifier
+  observedAtMs: number; // Wall-clock when observation captured
+  source: "horizon" | "rpc"; // Source identifier
 };
 ```
 
 **Contract**:
+
 - Return `null` on any failure (connection error, invalid response, timeout)
 - Never throw exceptions (exceptions are caught and treated as null)
 - Capture `observedAtMs` as late as possible in the response processing
@@ -348,6 +352,7 @@ pnpm test clockSkewMonitor --run
 ```
 
 Coverage:
+
 - Positive/negative skew measurement
 - Transient source failures
 - Threshold checking
@@ -366,6 +371,7 @@ pnpm test networkHealth --run
 ```
 
 Coverage:
+
 - Horizon and RPC probe integration
 - Metadata included in network status
 - Fallback behavior when Horizon unavailable
@@ -374,6 +380,7 @@ Coverage:
 ### Manual Testing
 
 1. **Deploy to testnet**:
+
    ```bash
    git checkout -b feat/monitor-worker-clock-skew-against-ledger-time
    git add -A && git commit -m "Issue #221: Monitor worker clock skew against ledger time"
@@ -427,6 +434,7 @@ pnpm check
 ```
 
 Validates:
+
 - TypeScript compilation
 - All imports resolve
 - No unused variables
@@ -439,6 +447,7 @@ pnpm test --run
 ```
 
 Validates:
+
 - Unit tests pass (clockSkewMonitor.test.ts)
 - Integration tests pass (networkHealth.test.ts)
 - No type errors
@@ -447,6 +456,7 @@ Validates:
 ### Metrics Schema
 
 All metrics comply with Prometheus best practices:
+
 - Metric names follow `lumenbazaar_worker_clock_skew_*` pattern
 - Labels are bounded (never include free text from logs)
 - Gauges, histograms, and counters used appropriately
@@ -459,12 +469,14 @@ All metrics comply with Prometheus best practices:
 **Alert**: `LumenBazaarWorkerClockSkewExceeded`
 
 **Diagnosis**:
+
 1. Check `/metrics` for `lumenbazaar_worker_clock_skew_status{status="positive"}` or `{status="negative"}`
 2. Check absolute skew in histogram: `lumenbazaar_worker_clock_skew_absolute_ms`
 3. If positive: Worker wall-clock is fast; check NTP/system time
 4. If negative: Worker wall-clock is slow; check NTP/system time
 
 **Remediation**:
+
 1. SSH into affected worker node
 2. Check system time: `date`
 3. Check NTP status: `timedatectl`
@@ -477,11 +489,13 @@ All metrics comply with Prometheus best practices:
 **Alert**: `LumenBazaarWorkerClockSkewMeasurementFailed`
 
 **Diagnosis**:
+
 1. Worker cannot reach Horizon or RPC endpoints
 2. Check network connectivity: `curl https://horizon-testnet.stellar.org/`
 3. Check RPC connectivity: `curl https://soroban-testnet.stellar.org/`
 
 **Remediation**:
+
 1. Check firewall rules allow outbound HTTPS to Stellar endpoints
 2. Check DNS resolution: `nslookup horizon-testnet.stellar.org`
 3. Wait for network to recover; probe will retry

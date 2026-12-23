@@ -5,7 +5,11 @@ import { type LumenError } from "@lumenbazaar/shared";
 import { resetPaymentEvidence } from "@lumenbazaar/testkit";
 
 import { receiptEvidenceHash } from "./receipt.js";
-import { PrismaPaymentAttemptStore, PrismaReceiptStore, PrismaSettlementStore } from "./prismaPaymentPersistence.js";
+import {
+  PrismaPaymentAttemptStore,
+  PrismaReceiptStore,
+  PrismaSettlementStore
+} from "./prismaPaymentPersistence.js";
 
 const databaseUrl = process.env.PAYMENT_PERSISTENCE_TEST_DATABASE_URL;
 const describePostgres = databaseUrl === undefined ? describe.skip : describe;
@@ -60,7 +64,9 @@ describePostgres("PrismaSettlementStore", () => {
 
   it("returns undefined for unknown attempt or hash", async () => {
     await expect(store.getSettlementByAttempt("nonexistent")).resolves.toBeUndefined();
-    await expect(store.getSettlementByTransactionHash("no_such_hash", testnet)).resolves.toBeUndefined();
+    await expect(
+      store.getSettlementByTransactionHash("no_such_hash", testnet)
+    ).resolves.toBeUndefined();
   });
 
   it("rejects a duplicate settlement for the same payment attempt", async () => {
@@ -132,18 +138,18 @@ describePostgres("PrismaReceiptStore", () => {
     const attempt = await attemptStore.createVerifiedAttempt(attemptInput("hash_rcpt_finalized"));
     await store.createReceipt(receiptInput(attempt, "finalized"));
 
-    await expect(
-      store.createReceipt(receiptInput(attempt, "finalized"))
-    ).rejects.toMatchObject({ code: "REPLAY_DETECTED" } satisfies Partial<LumenError>);
+    await expect(store.createReceipt(receiptInput(attempt, "finalized"))).rejects.toMatchObject({
+      code: "REPLAY_DETECTED"
+    } satisfies Partial<LumenError>);
   });
 
   it("rejects any duplicate receipt regardless of status", async () => {
     const attempt = await attemptStore.createVerifiedAttempt(attemptInput("hash_rcpt_dup"));
     await store.createReceipt(receiptInput(attempt, "pending"));
 
-    await expect(
-      store.createReceipt(receiptInput(attempt, "pending"))
-    ).rejects.toMatchObject({ code: "REPLAY_DETECTED" } satisfies Partial<LumenError>);
+    await expect(store.createReceipt(receiptInput(attempt, "pending"))).rejects.toMatchObject({
+      code: "REPLAY_DETECTED"
+    } satisfies Partial<LumenError>);
   });
 
   it("lists receipts for a seller ordered by most recent", async () => {
@@ -192,7 +198,13 @@ function settlementInput(
 }
 
 function receiptInput(
-  attempt: { id: string; network: typeof testnet; amount: string; assetCode: string; assetIssuer: string },
+  attempt: {
+    id: string;
+    network: typeof testnet;
+    amount: string;
+    assetCode: string;
+    assetIssuer: string;
+  },
   status: "pending" | "finalized" = "finalized",
   sellerId?: string
 ) {

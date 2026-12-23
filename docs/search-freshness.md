@@ -33,11 +33,13 @@ Search responses include a `freshness` field with:
 ## Freshness States
 
 ### Fresh
+
 - Index completion time is within the configured maximum age
 - Results are current and reliable
 - Included in `freshness.ageMs`: actual age of index in milliseconds
 
 **Example:**
+
 ```json
 {
   "status": "fresh",
@@ -46,11 +48,13 @@ Search responses include a `freshness` field with:
 ```
 
 ### Stale
+
 - Index completion time exceeds maximum age threshold
 - Results may be outdated; use with caution
 - Clients should consider forcing a rebuild or accepting degraded results
 
 **Example:**
+
 ```json
 {
   "status": "stale",
@@ -60,11 +64,13 @@ Search responses include a `freshness` field with:
 ```
 
 ### Rebuilding
+
 - Completion time is in the future (clock skew or in-progress indexing)
 - Index is currently being rebuilt
 - Results should be treated as transient
 
 **Example:**
+
 ```json
 {
   "status": "rebuilding",
@@ -74,11 +80,13 @@ Search responses include a `freshness` field with:
 ```
 
 ### Unknown
+
 - No completion time recorded (e.g., legacy index without freshness metadata)
 - Cannot determine age or reliability
 - Treat results conservatively
 
 **Example:**
+
 ```json
 {
   "status": "unknown",
@@ -97,6 +105,7 @@ Environment variable controlling maximum acceptable index age.
 **Owner:** api, worker
 
 **Example:**
+
 ```bash
 # 10 minute threshold
 SEARCH_INDEX_MAX_AGE_MS=600000
@@ -106,6 +115,7 @@ SEARCH_INDEX_MAX_AGE_MS=30000
 ```
 
 Configuration is validated at startup:
+
 - Must be a positive integer
 - If provided, overrides default
 
@@ -118,10 +128,10 @@ The `SearchDocument` model now includes:
 ```prisma
 model SearchDocument {
   // ... existing fields ...
-  
+
   sourceRevision    String?       // Resource version that produced this index
   completionTime    DateTime?     // Server time when indexing completed
-  
+
   @@index([completionTime])       // For staleness queries
 }
 ```
@@ -131,15 +141,17 @@ model SearchDocument {
 The `SearchService` now:
 
 1. **Tracks completion time** when indexing resources:
+
    ```typescript
    const document: SearchDocument = {
      // ...
      sourceRevision: resource.version.toString(),
-     completionTime: new Date().toISOString(),
+     completionTime: new Date().toISOString()
    };
    ```
 
 2. **Checks freshness** on every search query:
+
    ```typescript
    const freshnessMetadatas = documents.map((doc) =>
      freshnessChecker.checkFreshness(
@@ -169,7 +181,7 @@ The search sync worker (`searchSync.ts`) now records completion time and source 
 await db.searchDocument.upsert({
   // ...
   sourceRevision: resource.version.toString(),
-  completionTime: new Date(),
+  completionTime: new Date()
   // ...
 });
 ```
@@ -179,18 +191,21 @@ await db.searchDocument.upsert({
 Comprehensive test coverage includes:
 
 ### Freshness Status Tests
+
 - ✅ Fresh: within acceptable age
 - ✅ Stale: exceeds maximum age
 - ✅ Rebuilding: completion time in future
 - ✅ Unknown: no completion time recorded
 
 ### Policy Enforcement Tests
+
 - ✅ Configuration validation
 - ✅ Different threshold values
 - ✅ Boundary conditions (exactly at max age)
 - ✅ Clock skew handling
 
 ### Integration Tests
+
 - ✅ Search includes freshness metadata
 - ✅ Freshness tracked across index rebuilds
 - ✅ Source revision correlates with resource version
@@ -223,9 +238,7 @@ return result.resources;
 ```typescript
 // Option 1: Wait and retry after configured threshold
 if (result.freshness.status === "stale") {
-  await new Promise(resolve => 
-    setTimeout(resolve, SEARCH_INDEX_MAX_AGE_MS + 10000)
-  );
+  await new Promise((resolve) => setTimeout(resolve, SEARCH_INDEX_MAX_AGE_MS + 10000));
   return searchService.search(query); // Retry
 }
 
@@ -266,6 +279,7 @@ if (result.freshness.status === "stale" || result.freshness.status === "unknown"
 ### Clock Skew Protection
 
 The system detects and reports clock skew:
+
 - Future completion times trigger "rebuilding" status
 - Allows operator discovery of timing issues
 - Does not fail search operations

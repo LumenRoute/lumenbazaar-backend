@@ -73,10 +73,12 @@ export const getTransactionResponseSchema = z.object({
     applicationOrder: z.number().int().nonnegative().optional(),
     feeBump: z.boolean().optional(),
     envelope: z.string().optional(),
-    result: z.object({
-      txResultCode: z.string(),
-      results: z.array(z.unknown()).optional()
-    }).optional(),
+    result: z
+      .object({
+        txResultCode: z.string(),
+        results: z.array(z.unknown()).optional()
+      })
+      .optional(),
     returnValue: z.string().optional()
   }),
   id: z.union([z.string(), z.number()])
@@ -124,11 +126,7 @@ export enum RpcValidationErrorKind {
 export class RpcValidationError extends LumenError {
   readonly kind: RpcValidationErrorKind;
 
-  constructor(
-    kind: RpcValidationErrorKind,
-    message: string,
-    details?: Record<string, unknown>
-  ) {
+  constructor(kind: RpcValidationErrorKind, message: string, details?: Record<string, unknown>) {
     super("SETTLEMENT_FAILED", message, { details });
     this.kind = kind;
     this.name = "RpcValidationError";
@@ -250,7 +248,10 @@ export function validateGetTransactionResponse(
   }
 
   // For SUCCESS and FAILED, envelope and ledger must be present
-  if ((result.status === "SUCCESS" || result.status === "FAILED") && result.status !== "NOT_FOUND") {
+  if (
+    (result.status === "SUCCESS" || result.status === "FAILED") &&
+    result.status !== "NOT_FOUND"
+  ) {
     if (result.envelope === undefined || result.envelope === null) {
       throw new RpcValidationError(
         RpcValidationErrorKind.MISSING_FIELD,
@@ -302,7 +303,9 @@ export function validateGetTransactionResponse(
  *
  * @throws RpcValidationError on validation failure
  */
-export function validateSendTransactionResponse(response: unknown): SendTransactionResponse["result"] {
+export function validateSendTransactionResponse(
+  response: unknown
+): SendTransactionResponse["result"] {
   let parsed: unknown;
   try {
     parsed = sendTransactionResponseSchema.parse(response);
@@ -346,10 +349,7 @@ export function validateSendTransactionResponse(response: unknown): SendTransact
  *
  * @throws RpcValidationError if network mismatch
  */
-export function validateNetworkConsistency(
-  network: NetworkId,
-  responseId: unknown
-): void {
+export function validateNetworkConsistency(network: NetworkId, responseId: unknown): void {
   if (!isSupportedNetwork(network)) {
     throw new RpcValidationError(
       RpcValidationErrorKind.WRONG_NETWORK,
@@ -366,10 +366,7 @@ export function validateNetworkConsistency(
  * @param maxSizeBytes - Maximum allowed size in bytes (default: 10 MB)
  * @throws RpcValidationError if response exceeds size limit
  */
-export function validateResponseSize(
-  response: unknown,
-  maxSizeBytes = 10 * 1024 * 1024
-): void {
+export function validateResponseSize(response: unknown, maxSizeBytes = 10 * 1024 * 1024): void {
   try {
     const serialized = JSON.stringify(response);
     const sizeBytes = new TextEncoder().encode(serialized).length;

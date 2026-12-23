@@ -133,6 +133,16 @@ Errors are always mapped to stable reason codes: `dependency_check_failed`, `que
 
 ## Dependency Probes
 
+| Dependency       | Probe method                               | Notes                                                     |
+| ---------------- | ------------------------------------------ | --------------------------------------------------------- |
+| PostgreSQL       | `SELECT 1` + disconnect                    | Uses a short-lived Prisma client                          |
+| Redis            | `CONNECT` + `PING` + disconnect            | ioredis with `maxRetriesPerRequest: 0`                    |
+| Stellar RPC      | `getLatestLedger` JSON-RPC                 | Checks for a valid `result` field                         |
+| Horizon          | `GET /`                                    | Checks for HTTP 2xx                                       |
+| Signer           | `assertReady()` + state check              | Only probed when a payment adapter is enabled             |
+| Secret providers | Startup secret-provider checks (see below) | Summarises the startup checks; no I/O at request time     |
+| Migrations       | `_prisma_migrations` query                 | Checks all required migrations are applied                |
+| Assets           | Config validation                          | Checks networks have real (non-placeholder) asset issuers |
 | Dependency       | Probe method                                                                       | Notes                                                                                                                                                                                              |
 | ---------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PostgreSQL       | `SELECT 1` + disconnect                                                            | Uses a short-lived Prisma client                                                                                                                                                                   |

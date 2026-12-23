@@ -367,7 +367,9 @@ function verifyField(
   results.push({
     field: fieldName,
     status: match ? "match" : "mismatch",
-    reason: match ? "Field matches" : `Field mismatch: expected "${expectedValue}", got "${actualValue}"`
+    reason: match
+      ? "Field matches"
+      : `Field mismatch: expected "${expectedValue}", got "${actualValue}"`
   });
 }
 

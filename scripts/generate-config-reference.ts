@@ -321,6 +321,7 @@ const sectionOrder: Array<{ section: ConfigKeySection | "additional"; title: str
   { section: "facilitator", title: "Facilitator and signing" },
   { section: "settlement", title: "Settlement fees" },
   { section: "events", title: "Event streams" },
+  { section: "webhooks", title: "Webhook delivery" },
   { section: "additional", title: "Additional runtime keys (not validated by loadConfig)" }
 ];
 

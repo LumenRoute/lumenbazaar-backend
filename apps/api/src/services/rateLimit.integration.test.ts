@@ -1,7 +1,11 @@
 import { Redis } from "ioredis";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { InMemoryRateLimitCounterStore, RateLimitService, RedisRateLimitCounterStore } from "./rateLimit.js";
+import {
+  InMemoryRateLimitCounterStore,
+  RateLimitService,
+  RedisRateLimitCounterStore
+} from "./rateLimit.js";
 
 const redisUrl = process.env.RATE_LIMIT_TEST_REDIS_URL;
 const describeRedis = redisUrl === undefined ? describe.skip : describe;

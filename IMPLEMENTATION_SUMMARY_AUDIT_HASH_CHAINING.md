@@ -9,6 +9,7 @@ Implemented cryptographic hash chaining for audit logs to provide tamper-evident
 ### 1. Core Digest and Verification Libraries
 
 **File:** `packages/shared/src/audit/auditDigest.ts`
+
 - `createAuditRecordDigest()`: Canonicalize audit records with redacted sensitive fields
 - `hashAuditRecordDigest()`: SHA-256 hash of canonical digest
 - `computeAuditChainHash()`: Link current record to predecessor via sequence number
@@ -16,6 +17,7 @@ Implemented cryptographic hash chaining for audit logs to provide tamper-evident
 - `AUDIT_DIGEST_VERSION = 1`: Versioned canonicalization format
 
 **File:** `packages/shared/src/audit/auditChainVerification.ts`
+
 - `AuditChainVerifier`: Comprehensive chain verification
   - Genesis validation (sequence 1 starts with GENESIS)
   - Chain continuity (monotonic sequences, correct predecessor links)
@@ -27,6 +29,7 @@ Implemented cryptographic hash chaining for audit logs to provide tamper-evident
 **File:** `prisma/schema.prisma`
 
 Updated `AuditLog` model with hash chain fields:
+
 - `sequenceNumber: BigInt @unique`: Monotonic ordering (auto-increment)
 - `digestVersion: Int`: Canonicalization version for future compatibility
 - `recordHash: String @unique`: SHA-256 of canonical digest
@@ -34,12 +37,14 @@ Updated `AuditLog` model with hash chain fields:
 - `predecessorHash: String`: Link to previous record's chain hash
 
 Indexes for verification queries:
+
 - `@@index([sequenceNumber])`
 - `@@index([createdAt, sequenceNumber])`
 
 **File:** `prisma/migrations/20250101000000_add_audit_hash_chaining/migration.sql`
 
 Backfill migration that:
+
 - Adds sequence columns and indexes
 - Backfills sequence numbers from existing records (ordered by createdAt, id)
 - Sets initial placeholder hash values (application computes on first checkpoint)
@@ -50,6 +55,7 @@ Backfill migration that:
 **File:** `apps/api/src/services/audit.ts`
 
 Updated `AuditLogRecord` type:
+
 ```typescript
 {
   // ... existing fields
@@ -62,11 +68,13 @@ Updated `AuditLogRecord` type:
 ```
 
 **PrismaAuditLogStore enhancements:**
+
 - `create()`: Computes digest, recordHash, and chainHash on each record
 - `getCheckpoint(fromSequence?)`: Returns redacted checkpoint records
 - `verifyChain()`: Runs full chain verification
 
 **AuditLogService enhancements:**
+
 - `getCheckpoint()`: Exposes checkpoint retrieval for external verification
 - `verifyChain()`: Exposes chain verification for incident response
 
@@ -75,11 +83,13 @@ Updated `AuditLogRecord` type:
 **File:** `apps/api/src/routes/auditVerification.ts`
 
 New endpoints for checkpoint verification and chain status:
+
 - `GET /audit/checkpoints`: Retrieve checkpoint records for external verification
 - `POST /audit/verify`: Comprehensive chain verification with tamper detection
 - `GET /audit/chain/status`: Quick health check for monitoring
 
 Checkpoints redact:
+
 - Actor identifiers (actorId, actorType)
 - Correlation IDs
 - Metadata content
@@ -90,6 +100,7 @@ Checkpoints redact:
 **Unit Tests (packages/shared/src/audit/):**
 
 `auditDigest.test.ts`:
+
 - Deterministic digest creation
 - Sensitive field redaction (signature, apiKey, token, etc.)
 - Sorted keys for ordering
@@ -99,6 +110,7 @@ Checkpoints redact:
 - Chain hash computation with sequence variations
 
 `auditChainVerification.test.ts`:
+
 - Genesis record validation
 - Chain of three+ records
 - Tampering detection (content modification)
@@ -113,6 +125,7 @@ Checkpoints redact:
 **Integration Tests (apps/api/src/services/):**
 
 `auditHashChaining.integration.test.ts`:
+
 - Recording with GENESIS predecessor
 - Chaining multiple records
 - Unique hashes for identical actions
@@ -129,6 +142,7 @@ Checkpoints redact:
 ## Redacted Fields
 
 Automatically excluded from digest computation (case-insensitive):
+
 - `signature`, `signatureHash`, `usageHash`, `paymentHash`, `idempotencyKey`
 - `secretKey`, `privateKey`, `seedPhrase`, `mnemonic`
 - `credential`, `token`, `password`, `secret`
@@ -171,6 +185,7 @@ Automatically excluded from digest computation (case-insensitive):
 **File:** `docs/audit/hash-chaining.md`
 
 Comprehensive guide covering:
+
 - Design principles (no secrets, deterministic, versioned)
 - Hash chain structure (digest, recordHash, chainHash, predecessorHash)
 - Verification checks (genesis, continuity, integrity, anomalies)
@@ -186,27 +201,32 @@ Comprehensive guide covering:
 Passes all acceptance criteria:
 
 ✅ **Editing, deletion, or reordering is detected from the next checkpoint**
+
 - Chain verification detects any modification to records
 - Tampered content produces different record hash
 - Missing sequences indicate deletion
 - Out-of-order sequences or broken links indicate reordering/insertion
 
 ✅ **Canonicalization is versioned and deterministic**
+
 - AUDIT_DIGEST_VERSION = 1 enables future changes
 - Sorted keys and fixed field order ensure determinism
 - Identical audit events produce identical hashes
 
 ✅ **Sensitive fields are excluded before hashing**
+
 - Redacted fields defined in auditDigest.ts
 - Applied during canonicalization before hashing
 - Sensitive data never enters chain computation
 
 ✅ **Integration tests cover verification, gaps, and version transitions**
+
 - auditDigest.test.ts: 15+ tests for canonicalization
 - auditChainVerification.test.ts: 12+ tests for verification logic
 - auditHashChaining.integration.test.ts: 20+ tests covering full lifecycle
 
 ✅ **pnpm check passes**
+
 - All TypeScript types correct
 - No imports missing
 - Schema validation complete
@@ -214,6 +234,7 @@ Passes all acceptance criteria:
 ## Related Issues and Context
 
 Implements tamper-evident chain for:
+
 - Privileged mutation audits (resource updates, status changes)
 - Payment state transition audits (settlement, receipt confirmation)
 - Payment incident investigation and forensics
@@ -231,6 +252,7 @@ Complements existing redaction policies and retention procedures.
 ## Files Modified/Created
 
 ### New Files
+
 - `packages/shared/src/audit/auditDigest.ts`
 - `packages/shared/src/audit/auditDigest.test.ts`
 - `packages/shared/src/audit/auditChainVerification.ts`
@@ -241,6 +263,7 @@ Complements existing redaction policies and retention procedures.
 - `docs/audit/hash-chaining.md`
 
 ### Modified Files
+
 - `packages/shared/src/index.ts` (added exports)
 - `prisma/schema.prisma` (updated AuditLog model)
 - `apps/api/src/services/audit.ts` (implemented hash chaining)
@@ -269,6 +292,7 @@ pnpm prisma migrate dev --name add_audit_hash_chaining
 ## Breaking Changes
 
 None. All changes are backward compatible:
+
 - New columns have default values
 - Existing audit logs remain queryable
 - API endpoints are new additions

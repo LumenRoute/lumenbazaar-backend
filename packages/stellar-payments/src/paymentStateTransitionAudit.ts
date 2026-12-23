@@ -49,10 +49,7 @@ export class InMemoryStateTransitionAuditStore implements StateTransitionAuditSt
     return record;
   }
 
-  async getTransitions(
-    sessionId: string,
-    options?: { limit?: number; offset?: number }
-  ) {
+  async getTransitions(sessionId: string, options?: { limit?: number; offset?: number }) {
     const transitions = this.transitions.get(sessionId) ?? [];
     const offset = options?.offset ?? 0;
     const limit = options?.limit ?? 100;

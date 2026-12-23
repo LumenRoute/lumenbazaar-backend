@@ -100,9 +100,7 @@ describe("validateGetLatestLedgerResponse", () => {
       }
     };
 
-    const err = expect(() => validateGetLatestLedgerResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetLatestLedgerResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.SEMANTIC_IMPOSSIBLE
     });
@@ -171,9 +169,7 @@ describe("validateGetLatestLedgerResponse", () => {
       id: 1
     };
 
-    const err = expect(() => validateGetLatestLedgerResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetLatestLedgerResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.MALFORMED
     });
@@ -198,9 +194,7 @@ describe("validateGetLatestLedgerResponse", () => {
         closedAt: 123456 // number instead of string
       }
     };
-    expect(() => validateGetLatestLedgerResponse(malformedClosed)).toThrow(
-      RpcValidationError
-    );
+    expect(() => validateGetLatestLedgerResponse(malformedClosed)).toThrow(RpcValidationError);
   });
 });
 
@@ -251,9 +245,7 @@ describe("validateGetTransactionResponse", () => {
       }
     };
 
-    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.CONFLICT
     });
@@ -269,9 +261,7 @@ describe("validateGetTransactionResponse", () => {
       }
     };
 
-    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.CONFLICT
     });
@@ -286,9 +276,7 @@ describe("validateGetTransactionResponse", () => {
       }
     };
 
-    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.MISSING_FIELD
     });
@@ -303,9 +291,7 @@ describe("validateGetTransactionResponse", () => {
       }
     };
 
-    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.MISSING_FIELD
     });
@@ -320,9 +306,7 @@ describe("validateGetTransactionResponse", () => {
       }
     };
 
-    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.MISSING_FIELD
     });
@@ -337,9 +321,7 @@ describe("validateGetTransactionResponse", () => {
       }
     };
 
-    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.CONFLICT
     });
@@ -479,9 +461,7 @@ describe("validateSendTransactionResponse", () => {
         status: "INVALID_STATUS"
       }
     };
-    expect(() => validateSendTransactionResponse(malformedStatus)).toThrow(
-      RpcValidationError
-    );
+    expect(() => validateSendTransactionResponse(malformedStatus)).toThrow(RpcValidationError);
   });
 });
 
@@ -506,9 +486,7 @@ describe("validateNetworkConsistency", () => {
   });
 
   it("rejects invalid network string", () => {
-    expect(() => validateNetworkConsistency("not-stellar" as never, 1)).toThrow(
-      RpcValidationError
-    );
+    expect(() => validateNetworkConsistency("not-stellar" as never, 1)).toThrow(RpcValidationError);
   });
 });
 
@@ -578,9 +556,7 @@ describe("validateResponseSize", () => {
 describe("RpcValidationError classification", () => {
   it("MALFORMED kind for schema violations", () => {
     const invalid = { jsonrpc: "2.0", result: null, id: 1 };
-    const err = expect(() => validateGetLatestLedgerResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetLatestLedgerResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.MALFORMED,
       code: "SETTLEMENT_FAILED"
@@ -605,9 +581,7 @@ describe("RpcValidationError classification", () => {
       }
     };
 
-    const err = expect(() => validateGetLatestLedgerResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetLatestLedgerResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.SEMANTIC_IMPOSSIBLE
     });
@@ -623,9 +597,7 @@ describe("RpcValidationError classification", () => {
       }
     };
 
-    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.CONFLICT
     });
@@ -640,9 +612,7 @@ describe("RpcValidationError classification", () => {
       }
     };
 
-    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(
-      RpcValidationError
-    );
+    const err = expect(() => validateGetTransactionResponse(invalid)).toThrow(RpcValidationError);
     err.toMatchObject({
       kind: RpcValidationErrorKind.MISSING_FIELD
     });

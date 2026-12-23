@@ -29,6 +29,7 @@ export * from "./sellerApiKeys.js";
 export * from "./sellerSuspension.js";
 export * from "./sellerDomainVerification.js";
 export * from "./webhooks.js";
+export * from "./webhookDeliveryControl.js";
 export * from "./schemas.js";
 export * from "./validation.js";
 export * from "./lineage.js";

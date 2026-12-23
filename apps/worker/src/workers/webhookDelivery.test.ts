@@ -6,7 +6,7 @@ import {
   computeBackoffDelay,
   redactSensitiveHeaders
 } from "./webhookDelivery.js";
-import { buildWebhookPayload, type WebhookPayload } from "@lumenbazaar/shared";
+import { type WebhookPayload } from "@lumenbazaar/shared";
 
 describe("Webhook Delivery with SSRF Protection", () => {
   const mockPayload: WebhookPayload = {
@@ -75,7 +75,7 @@ describe("Webhook Delivery with SSRF Protection", () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse));
 
       const input = createJobInput({
-        url: "https://legitimate.example.com/webhook",
+        url: "https://93.184.216.34/webhook",
         initialResolvedIPs: ["93.184.216.34"],
         attemptNumber: 0
       });
@@ -111,7 +111,6 @@ describe("Webhook Delivery with SSRF Protection", () => {
 
       const input = createJobInput({
         url: "https://example.com/webhook",
-        initialResolvedIPs: undefined, // No initial IPs
         attemptNumber: 0
       });
 
@@ -243,7 +242,7 @@ describe("Webhook Delivery with SSRF Protection", () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse));
 
       const input = createJobInput({
-        attemptNumber: 4 // Already at attempt 5 (0-indexed)
+        attemptNumber: 5
       });
       const result = await deliverWebhook(input);
 
